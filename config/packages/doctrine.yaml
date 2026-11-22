@@ -1,5 +1,9 @@
 # Three databases, all reached with DBAL. None is modelled with the ORM: two belong to AzerothCore,
 # and ours is a handful of tables declared in App\Config\StateDatabase.
+#
+# Logging and profiling are off everywhere, debug included. The listener polls the server about
+# once a second for as long as it runs: logging would write every query to dev.log, and profiling
+# keeps every query in memory for a web profiler this project does not have, so it never shrinks.
 doctrine:
     dbal:
         # Ours is the default, so a class that asks for a plain Connection can never reach into a
@@ -11,10 +15,16 @@ doctrine:
             state:
                 driver: pdo_sqlite
                 path: '%anm.state_file%'
+                logging: false
+                profiling: false
 
             # AzerothCore's own databases. Their schema belongs to the server and changes with the
             # core, not with us, so they are read with SQL rather than mapped to entities.
             characters:
                 url: '%env(ANM_CHARACTERS_DSN)%'
+                logging: false
+                profiling: false
             world:
                 url: '%env(ANM_WORLD_DSN)%'
+                logging: false
+                profiling: false
