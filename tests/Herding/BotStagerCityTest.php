@@ -9,6 +9,7 @@ use App\Herding\BotRoster;
 use App\Herding\BotStager;
 use App\Herding\PlacementPoints;
 use App\Knowledge\Dbc\AreaNames;
+use App\Tests\InMemoryState;
 use App\Tests\Roleplay\ActorMother;
 use App\World\Chat\BotSpeechDispatcher;
 use App\World\GroupRepositoryInterface;
@@ -81,7 +82,7 @@ final class BotStagerCityTest extends TestCase
             $this->createStub(GroupRepositoryInterface::class),
             new AreaNames('/nonexistent'),
             $this->createStub(WorldGatewayInterface::class),
-            new Settings(tempnam(sys_get_temp_dir(), 'anm-stager-').'.sqlite'),
+            new Settings(InMemoryState::create()),
         );
 
         $result = $stager->stage(

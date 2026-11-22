@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Roleplay\Selector;
 
+use App\Config\StateDatabase;
 use App\Roleplay\Memory\ConversationStoreInterface;
 use App\Roleplay\Party\PartyVoice;
 use App\Roleplay\Selector\PartyVoiceSelector;
+use App\Tests\InMemoryState;
 use App\Tests\Roleplay\ActorMother;
 use App\World\GroupRepositoryInterface;
 use App\World\Model\ChatChannel;
@@ -21,18 +23,11 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PartyVoiceSelector::class)]
 final class PartyVoiceSelectorTest extends TestCase
 {
-    private string $path;
+    private StateDatabase $state;
 
     protected function setUp(): void
     {
-        $this->path = sys_get_temp_dir().'/anm-vsel-'.bin2hex(random_bytes(6)).'.sqlite';
-    }
-
-    protected function tearDown(): void
-    {
-        if (is_file($this->path)) {
-            unlink($this->path);
-        }
+        $this->state = InMemoryState::create();
     }
 
     /**
@@ -48,7 +43,7 @@ final class PartyVoiceSelectorTest extends TestCase
             static fn (int $guid): ?int => $secondsSinceReply[$guid] ?? null,
         );
 
-        return new PartyVoiceSelector($groups, new PartyVoice($this->path), $memory, cooldownSeconds: 3);
+        return new PartyVoiceSelector($groups, new PartyVoice($this->state), $memory, cooldownSeconds: 3);
     }
 
     /**

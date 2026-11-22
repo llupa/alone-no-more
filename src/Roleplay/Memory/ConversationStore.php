@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Roleplay\Memory;
 
+use App\Config\StateDatabase;
 use App\World\Model\ChatEvent;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * What each bot remembers of each player, in our own SQLite file.
@@ -24,11 +23,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 #[AsAlias(ConversationStoreInterface::class)]
 final class ConversationStore implements ConversationStoreInterface
 {
-    private ?Connection $connection = null;
-
     public function __construct(
-        #[Autowire('%anm.state_file%')]
-        private readonly string $path,
+        private readonly StateDatabase $state,
     ) {
     }
 
@@ -235,60 +231,6 @@ final class ConversationStore implements ConversationStoreInterface
 
     private function connection(): Connection
     {
-        if ($this->connection instanceof Connection) {
-            return $this->connection;
-        }
-
-        if (!is_dir($dir = \dirname($this->path))) {
-            mkdir($dir, 0o775, true);
-        }
-
-        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->path]);
-        $this->migrate($connection);
-
-        return $this->connection = $connection;
-    }
-
-    /**
-     * Created in code rather than shipped as migrations: this file is a local cache of a running
-     * game, not a system of record, and a fresh clone should need no setup step.
-     */
-    private function migrate(Connection $connection): void
-    {
-        $connection->executeStatement(
-            'CREATE TABLE IF NOT EXISTS conversation (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                bot_guid INTEGER NOT NULL,
-                player_guid INTEGER NOT NULL,
-                speaker TEXT NOT NULL,
-                message TEXT NOT NULL,
-                said_at TEXT NOT NULL
-            )',
-        );
-        $connection->executeStatement(
-            'CREATE INDEX IF NOT EXISTS idx_conversation_pair ON conversation (bot_guid, player_guid, id)',
-        );
-        $connection->executeStatement(
-            'CREATE TABLE IF NOT EXISTS scene (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                scene_key TEXT NOT NULL,
-                speaker_guid INTEGER NOT NULL,
-                speaker TEXT NOT NULL,
-                message TEXT NOT NULL,
-                said_at TEXT NOT NULL
-            )',
-        );
-        $connection->executeStatement(
-            'CREATE INDEX IF NOT EXISTS idx_scene ON scene (scene_key, id)',
-        );
-        $connection->executeStatement(
-            'CREATE TABLE IF NOT EXISTS affinity (
-                bot_guid INTEGER NOT NULL,
-                player_guid INTEGER NOT NULL,
-                exchanges INTEGER NOT NULL DEFAULT 0,
-                last_seen TEXT NOT NULL,
-                PRIMARY KEY (bot_guid, player_guid)
-            )',
-        );
+        return $this->state->connection();
     }
 }

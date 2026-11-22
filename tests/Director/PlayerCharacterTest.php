@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Director;
 
 use App\Config\Settings;
+use App\Config\StateDatabase;
 use App\Director\PlayerCharacter;
+use App\Tests\InMemoryState;
 use App\Tests\Roleplay\ActorMother;
 use App\World\Model\Actor;
 use App\World\WorldGatewayInterface;
@@ -21,18 +23,11 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PlayerCharacter::class)]
 final class PlayerCharacterTest extends TestCase
 {
-    private string $path;
+    private StateDatabase $state;
 
     protected function setUp(): void
     {
-        $this->path = sys_get_temp_dir().'/anm-player-'.bin2hex(random_bytes(6)).'.sqlite';
-    }
-
-    protected function tearDown(): void
-    {
-        if (is_file($this->path)) {
-            unlink($this->path);
-        }
+        $this->state = InMemoryState::create();
     }
 
     /**
@@ -43,7 +38,7 @@ final class PlayerCharacterTest extends TestCase
         $world = $this->createStub(WorldGatewayInterface::class);
         $world->method('onlinePlayers')->willReturn($online);
 
-        $settings = new Settings($this->path);
+        $settings = new Settings($this->state);
 
         if (null !== $pinned) {
             $settings->follow($pinned);

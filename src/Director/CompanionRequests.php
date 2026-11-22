@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Director;
 
+use App\Config\StateDatabase;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Companions asked for in advance, waiting for the player to turn up.
@@ -24,11 +23,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final class CompanionRequests
 {
-    private ?Connection $connection = null;
-
     public function __construct(
-        #[Autowire('%anm.state_file%')]
-        private readonly string $path,
+        private readonly StateDatabase $state,
     ) {
     }
 
@@ -85,31 +81,6 @@ final class CompanionRequests
 
     private function connection(): Connection
     {
-        if (null !== $this->connection) {
-            return $this->connection;
-        }
-
-        if (!is_dir($dir = \dirname($this->path))) {
-            mkdir($dir, 0o775, true);
-        }
-
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->path]);
-        $this->connection->executeStatement(
-            // Keyed on guid, not name. A character rename keeps the guid and changes the name,
-            // so a name-keyed request would be orphaned the moment someone renamed — and
-            // orphaned *silently*, which is the worst kind: the companion simply never turns up
-            // and nothing explains why. The name is kept alongside for display only.
-            'CREATE TABLE IF NOT EXISTS companion_request (
-                for_guid INTEGER NOT NULL,
-                for_character TEXT NOT NULL,
-                bot_guid INTEGER NOT NULL,
-                bot_name TEXT NOT NULL,
-                wanted TEXT NOT NULL,
-                asked_at TEXT NOT NULL,
-                PRIMARY KEY (for_guid, bot_guid)
-            )',
-        );
-
-        return $this->connection;
+        return $this->state->connection();
     }
 }

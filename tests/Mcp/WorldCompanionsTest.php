@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Mcp;
 
+use App\Config\StateDatabase;
 use App\Director\CompanionRequests;
 use App\Herding\BotRoster;
 use App\Mcp\WorldCompanions;
 use App\Replay\ReplayGateway;
 use App\Replay\Snapshot;
+use App\Tests\InMemoryState;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -23,16 +25,11 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(WorldCompanions::class)]
 final class WorldCompanionsTest extends TestCase
 {
-    private string $requests;
+    private StateDatabase $state;
 
     protected function setUp(): void
     {
-        $this->requests = (string) tempnam(sys_get_temp_dir(), 'anm-requests-');
-    }
-
-    protected function tearDown(): void
-    {
-        @unlink($this->requests);
+        $this->state = InMemoryState::create();
     }
 
     public function testARecordingSaysItCannotSetAnyoneAsideAndNeverTouchesTheDatabase(): void
@@ -61,7 +58,7 @@ final class WorldCompanionsTest extends TestCase
         return new WorldCompanions(
             new ReplayGateway(new Snapshot(\dirname(__DIR__, 2).'/fixtures/world.json')),
             new BotRoster($database),
-            new CompanionRequests($this->requests),
+            new CompanionRequests($this->state),
         );
     }
 }

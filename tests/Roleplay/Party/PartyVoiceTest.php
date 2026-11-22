@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Roleplay\Party;
 
+use App\Config\StateDatabase;
 use App\Roleplay\Party\PartyVoice;
+use App\Tests\InMemoryState;
 use App\Tests\Roleplay\ActorMother;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -20,23 +22,16 @@ final class PartyVoiceTest extends TestCase
 {
     private const PARTY = 'party:100';
 
-    private string $path;
+    private StateDatabase $state;
 
     protected function setUp(): void
     {
-        $this->path = sys_get_temp_dir().'/anm-voice-'.bin2hex(random_bytes(6)).'.sqlite';
-    }
-
-    protected function tearDown(): void
-    {
-        if (is_file($this->path)) {
-            unlink($this->path);
-        }
+        $this->state = InMemoryState::create();
     }
 
     private function voice(): PartyVoice
     {
-        return new PartyVoice($this->path);
+        return new PartyVoice($this->state);
     }
 
     public function testTheFirstMemberSeenSpeaksForTheParty(): void

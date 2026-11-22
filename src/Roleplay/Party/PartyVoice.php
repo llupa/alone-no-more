@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Roleplay\Party;
 
+use App\Config\StateDatabase;
 use App\World\Model\Actor;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Who speaks for the party.
@@ -24,11 +23,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  */
 final class PartyVoice
 {
-    private ?Connection $connection = null;
-
     public function __construct(
-        #[Autowire('%anm.state_file%')]
-        private readonly string $path,
+        private readonly StateDatabase $state,
     ) {
     }
 
@@ -140,7 +136,7 @@ final class PartyVoice
             // Ignored when the row already exists, which is the point: first sighting is the
             // only one that counts, and re-noting it on every line would reset seniority.
             $this->connection()->executeStatement(
-                'INSERT OR IGNORE INTO party_member (party_key, bot_guid, first_seen) VALUES (:key, :guid, :at)',
+                'INSERT INTO party_member (party_key, bot_guid, first_seen) VALUES (:key, :guid, :at) ON CONFLICT DO NOTHING',
                 ['key' => $partyKey, 'guid' => $member->guid, 'at' => $now],
             );
         }
@@ -159,31 +155,6 @@ final class PartyVoice
 
     private function connection(): Connection
     {
-        if (null !== $this->connection) {
-            return $this->connection;
-        }
-
-        if (!is_dir($dir = \dirname($this->path))) {
-            mkdir($dir, 0o775, true);
-        }
-
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->path]);
-        $this->connection->executeStatement(
-            'CREATE TABLE IF NOT EXISTS party_member (
-                party_key TEXT NOT NULL,
-                bot_guid INTEGER NOT NULL,
-                first_seen TEXT NOT NULL,
-                PRIMARY KEY (party_key, bot_guid)
-            )',
-        );
-        $this->connection->executeStatement(
-            'CREATE TABLE IF NOT EXISTS party_voice (
-                party_key TEXT PRIMARY KEY,
-                bot_guid INTEGER NOT NULL,
-                bot_name TEXT NOT NULL
-            )',
-        );
-
-        return $this->connection;
+        return $this->state->connection();
     }
 }

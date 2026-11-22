@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Roleplay\Personality;
 
+use App\Config\StateDatabase;
 use App\World\Model\Actor;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * The personality a companion was given the first time you met them, kept.
@@ -25,12 +24,9 @@ final class PersonalityStore
     /** @var array<int, Personality> */
     private array $known = [];
 
-    private ?Connection $connection = null;
-
     public function __construct(
         private readonly PersonalityRoller $roller,
-        #[Autowire('%anm.state_file%')]
-        private readonly string $path,
+        private readonly StateDatabase $state,
     ) {
     }
 
@@ -58,8 +54,9 @@ final class PersonalityStore
         $rolled = $this->roller->roll($bot);
 
         $this->connection()->executeStatement(
-            'INSERT OR IGNORE INTO personality (bot_guid, warmth, manner, humour, pride, quirk, rolled_at)
-             VALUES (:guid, :warmth, :manner, :humour, :pride, :quirk, :at)',
+            'INSERT INTO personality (bot_guid, warmth, manner, humour, pride, quirk, rolled_at)
+             VALUES (:guid, :warmth, :manner, :humour, :pride, :quirk, :at)
+             ON CONFLICT DO NOTHING',
             [
                 'guid' => $bot->guid,
                 'warmth' => $rolled->warmth->value,
@@ -76,27 +73,6 @@ final class PersonalityStore
 
     private function connection(): Connection
     {
-        if (null !== $this->connection) {
-            return $this->connection;
-        }
-
-        if (!is_dir($dir = \dirname($this->path))) {
-            mkdir($dir, 0o775, true);
-        }
-
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->path]);
-        $this->connection->executeStatement(
-            'CREATE TABLE IF NOT EXISTS personality (
-                bot_guid INTEGER PRIMARY KEY,
-                warmth TEXT NOT NULL,
-                manner TEXT NOT NULL,
-                humour TEXT NOT NULL,
-                pride TEXT NOT NULL,
-                quirk TEXT NOT NULL,
-                rolled_at TEXT NOT NULL
-            )',
-        );
-
-        return $this->connection;
+        return $this->state->connection();
     }
 }

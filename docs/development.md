@@ -31,6 +31,15 @@ lower layer genuinely needs something from above, it declares an interface and t
 implements it: `Herding\ProtectedBots` is how a companion mid-conversation survives a dismissal
 sweep without the crowd layer ever learning what a conversation is.
 
+Three databases, all reached with Doctrine DBAL through DoctrineBundle and none mapped with the
+ORM. AzerothCore's `characters` and `world` belong to the server, so a class asks for one by name
+— `#[Target('characters')] Connection $characters` — and reads it with plain SQL. Our own state
+is the default connection, a SQLite file whose every table is declared once in
+`Config\StateDatabase`: on first use the file is compared with those declarations, and anything
+missing is created or altered to match. Nothing is ever dropped. Tests hand the stores an
+in-memory copy (`Tests\InMemoryState`), and `bin/console dbal:run-sql --connection=state "…"`
+looks inside the live one.
+
 ## Commands
 
 Every command, as its own `--help` defines it. Run `bin/console <command> --help` for the same

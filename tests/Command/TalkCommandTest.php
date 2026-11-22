@@ -6,6 +6,7 @@ namespace App\Tests\Command;
 
 use App\Command\TalkCommand;
 use App\Config\Settings;
+use App\Config\StateDatabase;
 use App\Director\PlayerCharacter;
 use App\Knowledge\Dbc\AreaNames;
 use App\Replay\ReplayGateway;
@@ -21,6 +22,7 @@ use App\Roleplay\ReplySanitiser;
 use App\Roleplay\RoleplayResponder;
 use App\Roleplay\Selector\PartyVoiceSelector;
 use App\Roleplay\Tool\BotCommandContext;
+use App\Tests\InMemoryState;
 use App\World\Chat\BotSpeechDispatcher;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -40,16 +42,11 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[CoversClass(TalkCommand::class)]
 final class TalkCommandTest extends TestCase
 {
-    private string $state;
+    private StateDatabase $state;
 
     protected function setUp(): void
     {
-        $this->state = (string) tempnam(sys_get_temp_dir(), 'anm-talk-');
-    }
-
-    protected function tearDown(): void
-    {
-        @unlink($this->state);
+        $this->state = InMemoryState::create();
     }
 
     public function testAPartyLineIsAnsweredByTheCompanionFromTheRecording(): void

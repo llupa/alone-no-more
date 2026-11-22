@@ -7,6 +7,7 @@ namespace App\Tests\Director;
 use App\Director\CompanionRequests;
 use App\Director\CompanionsOnCall;
 use App\Herding\BotRoster;
+use App\Tests\InMemoryState;
 use App\Tests\Roleplay\ActorMother;
 use App\World\Chat\BotSpeechDispatcher;
 use App\World\GroupRepositoryInterface;
@@ -184,7 +185,7 @@ final class CompanionsOnCallTest extends TestCase
 
     private function requestsFor(): CompanionRequests
     {
-        $requests = new CompanionRequests(tempnam(sys_get_temp_dir(), 'anm-oncall-').'.sqlite');
+        $requests = new CompanionRequests(InMemoryState::create());
         $requests->add(self::PLAYER, 'Klemprime', self::BOT, 'Anduril', 'a priest of my level');
 
         return $requests;

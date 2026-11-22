@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Director;
 
 use App\Config\Settings;
+use App\Config\StateDatabase;
+use App\Tests\InMemoryState;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
@@ -17,23 +19,16 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(Settings::class)]
 final class SettingsTest extends TestCase
 {
-    private string $path;
+    private StateDatabase $state;
 
     protected function setUp(): void
     {
-        $this->path = sys_get_temp_dir().'/anm-settings-'.bin2hex(random_bytes(6)).'.sqlite';
-    }
-
-    protected function tearDown(): void
-    {
-        if (is_file($this->path)) {
-            unlink($this->path);
-        }
+        $this->state = InMemoryState::create();
     }
 
     private function settings(): Settings
     {
-        return new Settings($this->path, defaultCrowdSize: 50, defaultLevelTolerance: 5, defaultReplyCooldown: 20);
+        return new Settings($this->state, defaultCrowdSize: 50, defaultLevelTolerance: 5, defaultReplyCooldown: 20);
     }
 
     public function testUntouchedSettingsFallBackToTheConfiguredDefaults(): void

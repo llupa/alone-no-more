@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Config;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -39,11 +38,8 @@ final class Settings
         'reply_cooldown_seconds' => [0, 600],
     ];
 
-    private ?Connection $connection = null;
-
     public function __construct(
-        #[Autowire('%anm.state_file%')]
-        private readonly string $path,
+        private readonly StateDatabase $state,
         #[Autowire(env: 'int:ANM_HERD_TARGET')]
         private readonly int $defaultCrowdSize = 50,
         #[Autowire(env: 'int:ANM_PEER_LEVEL_TOLERANCE')]
@@ -181,20 +177,6 @@ final class Settings
 
     private function connection(): Connection
     {
-        if (null !== $this->connection) {
-            return $this->connection;
-        }
-
-        if (!is_dir($dir = \dirname($this->path))) {
-            mkdir($dir, 0o775, true);
-        }
-
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $this->path]);
-        // `key` is reserved in some SQLite builds, hence key_.
-        $this->connection->executeStatement(
-            'CREATE TABLE IF NOT EXISTS setting (key_ TEXT PRIMARY KEY, value TEXT NOT NULL)',
-        );
-
-        return $this->connection;
+        return $this->state->connection();
     }
 }
