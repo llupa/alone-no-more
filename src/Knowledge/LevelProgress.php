@@ -7,7 +7,7 @@ namespace App\Knowledge;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * Experience toward the next level, from the server's own two halves.
@@ -19,9 +19,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class LevelProgress implements LevelProgressInterface
 {
     public function __construct(
-        #[Autowire(service: 'anm.characters_connection')]
+        #[Target('characters')]
         private Connection $characters,
-        #[Autowire(service: 'anm.world_connection')]
+        #[Target('world')]
         private Connection $world,
     ) {
     }

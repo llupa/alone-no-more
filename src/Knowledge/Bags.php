@@ -8,7 +8,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * What a character is carrying, read from the save rather than asked of the bot.
@@ -26,9 +26,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class Bags implements BagsInterface
 {
     public function __construct(
-        #[Autowire(service: 'anm.characters_connection')]
+        #[Target('characters')]
         private Connection $characters,
-        #[Autowire(service: 'anm.world_connection')]
+        #[Target('world')]
         private Connection $world,
     ) {
     }

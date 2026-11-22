@@ -6,7 +6,7 @@ namespace App\World;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * Which creatures are dead right now.
@@ -24,7 +24,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class RespawnState
 {
     public function __construct(
-        #[Autowire(service: 'anm.characters_connection')]
+        #[Target('characters')]
         private Connection $characters,
     ) {
     }

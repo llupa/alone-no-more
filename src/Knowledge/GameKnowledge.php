@@ -10,7 +10,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * What a character would plausibly know about where they are standing, read from the server's
@@ -28,7 +28,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class GameKnowledge implements GameKnowledgeInterface
 {
     public function __construct(
-        #[Autowire(service: 'anm.world_connection')]
+        #[Target('world')]
         private Connection $world,
         private RespawnState $respawns,
     ) {

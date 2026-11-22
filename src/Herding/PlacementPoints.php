@@ -6,7 +6,7 @@ namespace App\Herding;
 
 use App\World\Model\Position;
 use Doctrine\DBAL\Connection;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * Places in the world where a character can plausibly be standing.
@@ -29,7 +29,7 @@ final readonly class PlacementPoints
     private const MIN_YARDS = 80.0;
 
     public function __construct(
-        #[Autowire(service: 'anm.world_connection')]
+        #[Target('world')]
         private Connection $world,
     ) {
     }

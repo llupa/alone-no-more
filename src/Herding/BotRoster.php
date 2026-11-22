@@ -9,7 +9,7 @@ use App\World\Model\Faction;
 use App\World\Model\Position;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * Which bot characters exist, where they are saved, and which are in the world.
@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class BotRoster
 {
     public function __construct(
-        #[Autowire(service: 'anm.characters_connection')]
+        #[Target('characters')]
         private Connection $characters,
     ) {
     }

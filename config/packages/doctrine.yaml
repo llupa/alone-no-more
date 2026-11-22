@@ -1,0 +1,20 @@
+# Three databases, all reached with DBAL. None is modelled with the ORM: two belong to AzerothCore,
+# and ours is a handful of tables declared in App\Config\StateDatabase.
+doctrine:
+    dbal:
+        # Ours is the default, so a class that asks for a plain Connection can never reach into a
+        # game server by accident. The others are asked for by name: #[Target('characters')].
+        default_connection: state
+        connections:
+            # Settings, memory, personalities, party voices, companions set aside. Replay points
+            # this at a file of its own, so a recorded world never writes into a live one's.
+            state:
+                driver: pdo_sqlite
+                path: '%anm.state_file%'
+
+            # AzerothCore's own databases. Their schema belongs to the server and changes with the
+            # core, not with us, so they are read with SQL rather than mapped to entities.
+            characters:
+                url: '%env(ANM_CHARACTERS_DSN)%'
+            world:
+                url: '%env(ANM_WORLD_DSN)%'

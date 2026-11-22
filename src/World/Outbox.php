@@ -6,7 +6,7 @@ namespace App\World;
 
 use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * The queue mod-anm-bridge drains on the world tick, every 500 ms.
@@ -19,7 +19,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final readonly class Outbox implements OutboxInterface
 {
     public function __construct(
-        #[Autowire(service: 'anm.characters_connection')]
+        #[Target('characters')]
         private Connection $connection,
     ) {
     }

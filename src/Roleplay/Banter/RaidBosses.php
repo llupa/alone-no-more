@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Roleplay\Banter;
 
 use Doctrine\DBAL\Connection;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * Things a character might dream of killing one day.
@@ -31,7 +31,7 @@ final class RaidBosses
     private ?array $real = null;
 
     public function __construct(
-        #[Autowire(service: 'anm.world_connection')]
+        #[Target('world')]
         private readonly Connection $world,
     ) {
     }

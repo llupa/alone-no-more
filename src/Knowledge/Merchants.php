@@ -8,7 +8,7 @@ use App\World\Model\Position;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * Who will buy things, and how far off they are standing.
@@ -35,7 +35,7 @@ final readonly class Merchants implements MerchantsInterface
     private const AT_HAND_YARDS = 12.0;
 
     public function __construct(
-        #[Autowire(service: 'anm.world_connection')]
+        #[Target('world')]
         private Connection $world,
     ) {
     }

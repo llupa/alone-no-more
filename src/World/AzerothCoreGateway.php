@@ -12,7 +12,7 @@ use App\World\Model\Position;
 use App\World\Soap\SoapCommandExecutor;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * The live gateway: reads world state from the characters database, writes through SOAP.
@@ -38,7 +38,7 @@ final readonly class AzerothCoreGateway implements WorldGatewayInterface
         SQL;
 
     public function __construct(
-        #[Autowire(service: 'anm.characters_connection')]
+        #[Target('characters')]
         private Connection $characters,
         private SoapCommandExecutor $soap,
     ) {

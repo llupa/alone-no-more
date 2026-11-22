@@ -30,6 +30,12 @@ services:
 # Nothing downstream knows. Every swap below is an interface the real implementation also
 # satisfies, which is what makes this worth having rather than a parallel demo codebase that
 # drifts out of step with the real one.
+when@test:
+    parameters:
+        # Tests build their own in-memory state. This only matters if one boots the kernel and
+        # reaches it, and then it must not be the live file.
+        anm.state_file: '%kernel.project_dir%/var/test.sqlite'
+
 when@replay:
     services:
         _defaults:

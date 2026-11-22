@@ -7,7 +7,7 @@ namespace App\Knowledge;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Symfony\Component\DependencyInjection\Attribute\AsAlias;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * What a character is actually working on, and how far along they are.
@@ -34,9 +34,9 @@ final readonly class QuestLog implements QuestLogInterface
     private const STATUS_COMPLETE = 1;
 
     public function __construct(
-        #[Autowire(service: 'anm.characters_connection')]
+        #[Target('characters')]
         private Connection $characters,
-        #[Autowire(service: 'anm.world_connection')]
+        #[Target('world')]
         private Connection $world,
         private ?Dbc\AreaNames $areas = null,
     ) {

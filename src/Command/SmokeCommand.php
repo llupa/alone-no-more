@@ -15,7 +15,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 /**
  * Proves every channel this project depends on, against the real server, in one run.
@@ -34,7 +34,7 @@ final class SmokeCommand
         private readonly CommandServerClient $commandServer,
         private readonly ChatEventRepositoryInterface $chatEvents,
         private readonly BotSpeechDispatcher $speech,
-        #[Autowire(service: 'anm.characters_connection')]
+        #[Target('characters')]
         private readonly Connection $characters,
     ) {
     }
