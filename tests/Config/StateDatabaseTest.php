@@ -40,7 +40,11 @@ final class StateDatabaseTest extends TestCase
     {
         $connection = (new StateDatabase($this->memory()))->connection();
 
-        self::assertSame(array_keys(StateDatabase::tables()), array_values(array_diff($this->tableNames($connection), ['sqlite_sequence'])));
+        // SQLite lists tables by name, not in the order they were declared, so compare as sets.
+        $declared = array_keys(StateDatabase::tables());
+        sort($declared);
+
+        self::assertSame($declared, array_values(array_diff($this->tableNames($connection), ['sqlite_sequence'])));
     }
 
     /**
