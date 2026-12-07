@@ -43,6 +43,14 @@ final readonly class QueueRequest
         return array_map(intval(...), (array) ($this->detail['dungeons'] ?? []));
     }
 
+    /**
+     * When the player went in, or null while they are still waiting.
+     */
+    public function enteredAt(): ?int
+    {
+        return isset($this->detail['entered']) ? (int) $this->detail['entered'] : null;
+    }
+
     public function battleground(): int
     {
         return (int) ($this->detail['bg'] ?? 0);

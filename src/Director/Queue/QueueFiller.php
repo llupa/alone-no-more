@@ -11,6 +11,7 @@ use App\World\GroupRepositoryInterface;
 use App\World\Model\Actor;
 use App\World\Model\CharacterClass;
 use App\World\Model\Faction;
+use App\World\Model\Position;
 use App\World\Queue\QueueEvent;
 use App\World\Queue\QueueEventsInterface;
 use App\World\WorldGatewayInterface;
@@ -51,6 +52,24 @@ final class QueueFiller
 
     /** Past this, the queue is not going to pop and the bots are better off back in the world. */
     private const GIVE_UP_SECONDS = 45 * 60;
+
+    /**
+     * How long after the player went in that a recruit still outside counts as lost. The queue
+     * invites to free places within seconds; one that is still out by now is dead somewhere,
+     * or its invitation lapsed.
+     */
+    private const STRAGGLER_SECONDS = 120;
+
+    /**
+     * Where a dormant battleground recruit wakes: an inn in its own capital, out of reach of
+     * the other side's guards. Woken where it was last saved, a Horde bot the crowd had left in
+     * Darnassus died to the guards on arrival, again and again, and a dead bot never accepts an
+     * invitation, so the match never filled.
+     */
+    private const ASSEMBLY = [
+        'Alliance' => ['x' => -8865.0, 'y' => 671.0, 'z' => 98.0, 'map' => 0, 'zone' => 1519],  // Stormwind
+        'Horde' => ['x' => 1632.0, 'y' => -4437.0, 'z' => 15.8, 'map' => 1, 'zone' => 1637],     // Orgrimmar
+    ];
 
     /** How many refusals one request may collect before it stops asking. */
     private const MAX_REFUSALS = 25;
@@ -275,6 +294,10 @@ final class QueueFiller
 
         $this->settle($request, $now);
 
+        if (QueueRequest::BATTLEGROUND === $request->kind) {
+            $this->replaceStragglers($request, $player, $now);
+        }
+
         $seats = $this->fill->seats($request->playerGuid, $request->kind);
         $refused = \count(array_filter($seats, static fn (QueueSeat $s): bool => !$s->isTaken()));
 
@@ -324,6 +347,45 @@ final class QueueFiller
     }
 
     /**
+     * Recruits still outside a while after the player went in are taken out of the queue and
+     * replaced. Noticing that the player is in is enough to start the clock: the moment itself
+     * is an event a restarted listener has already missed.
+     */
+    private function replaceStragglers(QueueRequest $request, Actor $player, int $now): void
+    {
+        if ($player->position->isOpenWorld()) {
+            return;
+        }
+
+        $entered = $request->enteredAt();
+
+        if (null === $entered) {
+            $this->fill->markEntered($request, $now);
+
+            return;
+        }
+
+        if ($now - $entered < self::STRAGGLER_SECONDS) {
+            return;
+        }
+
+        foreach ($this->fill->seats($request->playerGuid, $request->kind) as $seat) {
+            if (QueueSeat::QUEUED !== $seat->state || $now - $seat->since < self::STRAGGLER_SECONDS) {
+                continue;
+            }
+
+            $bot = $this->world->findActorByGuid($seat->botGuid);
+
+            if (null !== $bot && $bot->isOnline && $bot->position->mapId === $player->position->mapId) {
+                continue;
+            }
+
+            $this->speech->leaveBattleground($seat->botGuid, $request->battleground());
+            $this->refuse($seat);
+        }
+    }
+
+    /**
      * A bot the server turned away, or that never turned up. One we woke for this goes back to
      * sleep: it was only ever in the world to be signed up.
      */
@@ -352,6 +414,10 @@ final class QueueFiller
 
         $exclude = array_merge($this->fill->botsWithSeats(), [$player->guid], $this->groups->memberGuidsWith($player->guid));
 
+        // The other side of a battleground is only ever woken, at home: one already online is out
+        // in the world somewhere, and for the other side "somewhere" is usually our territory.
+        $fromTheWorld = !($theirs && QueueRequest::BATTLEGROUND === $request->kind);
+
         foreach ($this->choices($request, $slot, $open, $seats) as [$classes, $limit]) {
             // Each group's share, never more than is still open after the groups before it.
             $limit = min($limit, $open);
@@ -360,7 +426,9 @@ final class QueueFiller
                 return;
             }
 
-            foreach ($this->pool->onlineFree($faction, $request->minLevel(), $request->maxLevel(), $classes, $exclude, $limit, $near) as $recruit) {
+            $online = $fromTheWorld ? $this->pool->onlineFree($faction, $request->minLevel(), $request->maxLevel(), $classes, $exclude, $limit, $near) : [];
+
+            foreach ($online as $recruit) {
                 $this->fill->seat($player->guid, $request->kind, $slot, $recruit->guid, self::classId($recruit), QueueSeat::ASKED, $this->ask($request, $slot, $recruit->guid), false, $now);
                 $exclude[] = $recruit->guid;
                 --$open;
@@ -375,9 +443,12 @@ final class QueueFiller
                 $exclude[] = $recruit->guid;
 
                 // A dungeon companion arrives beside the player, as one of the crowd would. A
-                // battleground recruit can wake wherever it was: it is leaving for the
-                // battleground, and the player will not see it until it is there.
-                if (!$theirs && QueueRequest::DUNGEON === $request->kind && !$this->pool->place($recruit->guid, $player->position, $player->zoneId)) {
+                // battleground recruit wakes safe at home, where it can wait for its invitation.
+                [$at, $zone] = QueueRequest::DUNGEON === $request->kind
+                    ? [$player->position, $player->zoneId]
+                    : self::assembly($faction);
+
+                if (!$this->pool->place($recruit->guid, $at, $zone)) {
                     continue;
                 }
 
@@ -423,6 +494,16 @@ final class QueueFiller
         return QueueRequest::DUNGEON === $request->kind
             ? $this->speech->joinDungeonFinder($botGuid, $slot, $request->dungeons())
             : $this->speech->joinBattleground($botGuid, $request->battleground());
+    }
+
+    /**
+     * @return array{Position, int} where, and in which zone
+     */
+    private static function assembly(Faction $faction): array
+    {
+        $spot = self::ASSEMBLY[$faction->value];
+
+        return [new Position($spot['x'], $spot['y'], $spot['z'], $spot['map']), $spot['zone']];
     }
 
     private static function classId(Recruit $recruit): int

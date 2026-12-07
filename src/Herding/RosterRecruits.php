@@ -41,8 +41,10 @@ final readonly class RosterRecruits implements RecruitPool
     ): array {
         // Not grouped: a bot in someone's party has somewhere to be, and the dungeon finder
         // would sign the whole party up with it.
+        // Alive, as of the last save: a dead bot never accepts an invitation.
         $sql = self::select(online: true, classes: $classes, exclude: $exclude)
-            .' AND c.map IN (:maps)
+            .' AND c.health > 0
+               AND c.map IN (:maps)
                AND NOT EXISTS (SELECT 1 FROM group_member gm WHERE gm.memberGuid = c.guid)';
 
         $params = self::params($faction, $minLevel, $maxLevel, $classes, $exclude, $limit) + ['maps' => self::OPEN_WORLD_MAPS];

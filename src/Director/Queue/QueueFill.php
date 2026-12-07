@@ -45,6 +45,18 @@ final class QueueFill implements ProtectedBots
         ]);
     }
 
+    /**
+     * Note when the player went into the battleground or dungeon the request was for.
+     */
+    public function markEntered(QueueRequest $request, int $now): void
+    {
+        $this->connection()->update(
+            'queue_request',
+            ['detail' => json_encode(['entered' => $now] + $request->detail, \JSON_THROW_ON_ERROR)],
+            ['player_guid' => $request->playerGuid, 'kind' => $request->kind],
+        );
+    }
+
     public function request(int $playerGuid, string $kind): ?QueueRequest
     {
         $row = $this->connection()->fetchAssociative(

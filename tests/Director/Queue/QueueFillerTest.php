@@ -217,25 +217,42 @@ final class QueueFillerTest extends TestCase
     /**
      * Both sides, from the player's bracket: the player's side from their faction, the other
      * side from the other one, each with a couple of healers among them.
+     *
+     * The other side is only ever woken, in its own capital. Bots of the other faction already
+     * online are out in the world, and for them that is usually the player's territory: woken
+     * where the crowd had left them, Horde recruits died to the guards in Darnassus over and
+     * over, and a dead bot never accepts an invitation, so the match never filled.
      */
     public function testBothSidesOfABattlegroundAreFilledFromTheBracket(): void
     {
         foreach ([CharacterClass::Priest, CharacterClass::Shaman, CharacterClass::Paladin] as $i => $class) {
             $this->pool->add(100 + $i, 'Healer'.$i, $class, level: 15);
-            $this->pool->add(200 + $i, 'Heiler'.$i, $class, Faction::Horde, level: 15);
+            $this->pool->add(200 + $i, 'Heiler'.$i, $class, Faction::Horde, level: 15, online: false);
         }
 
         for ($i = 3; $i < 15; ++$i) {
             $this->pool->add(100 + $i, 'Ally'.$i, CharacterClass::Mage, level: 12);
-            $this->pool->add(200 + $i, 'Horde'.$i, CharacterClass::Warlock, Faction::Horde, level: 18);
+            $this->pool->add(200 + $i, 'Horde'.$i, CharacterClass::Warlock, Faction::Horde, level: 18, online: false);
         }
 
         $this->pool->add(300, 'TooOld', CharacterClass::Mage, level: 25);
+        $this->pool->add(400, 'Wanderer', CharacterClass::Rogue, Faction::Horde, level: 15);
 
         $filler = $this->filler();
         $filler->tick(self::NOW);
         $this->events->happen(self::PLAYER, 'bg_queued', 'bg=2;levels=10-19;min=5;max=10;party=');
         $said = $filler->tick(self::NOW);
+
+        $woken = $this->outbox->botsSent('login');
+        self::assertCount(10, $woken);
+        self::assertNotContains(400, $woken, 'the other side is never taken from the world');
+
+        foreach ($woken as $guid) {
+            self::assertSame(1, $this->pool->placed[$guid]->mapId, 'woken in Orgrimmar');
+            $this->online[$guid] = ActorMother::bot($guid, 'Horde', level: 15);
+        }
+
+        $filler->tick(self::NOW + 10);
 
         $joins = $this->outbox->of('bg_join');
         $ours = array_values(array_filter(array_column($joins, 'bot'), static fn (int $g): bool => $g < 200));
@@ -256,12 +273,14 @@ final class QueueFillerTest extends TestCase
      */
     public function testTheOtherSideIsSparedTheCrowdSweepUntilTheBattlegroundIsOver(): void
     {
-        $this->pool->add(201, 'Grunt', CharacterClass::Warrior, Faction::Horde, level: 15);
+        $this->pool->add(201, 'Grunt', CharacterClass::Warrior, Faction::Horde, level: 15, online: false);
 
         $filler = $this->filler();
         $filler->tick(self::NOW);
         $this->events->happen(self::PLAYER, 'bg_queued', 'bg=2;levels=10-19;min=5;max=10;party=');
         $filler->tick(self::NOW);
+        $this->online[201] = ActorMother::bot(201, 'Grunt', level: 15);
+        $filler->tick(self::NOW + 10);
         $this->outbox->answer('bg_join');
 
         self::assertSame([201], $this->fill->protectedFor($this->online[self::PLAYER]));
@@ -273,6 +292,41 @@ final class QueueFillerTest extends TestCase
         self::assertSame([[201, '2']], array_map(static fn (array $o): array => [$o['bot'], $o['message']], $this->outbox->of('bg_leave')));
         self::assertSame([], $this->fill->protectedFor($this->online[self::PLAYER]));
         self::assertSame(['Klemprime went into the battleground', 'Klemprime is out of the battleground; 1 bots back to the world'], $said);
+    }
+
+    /**
+     * A recruit still outside two minutes after the player went in is lost: dead somewhere, or
+     * its invitation lapsed. It leaves the queue and someone else is asked.
+     */
+    public function testARecruitStillOutsideAfterTheMatchStartedIsReplaced(): void
+    {
+        $this->pool
+            ->add(101, 'Outside', CharacterClass::Mage, level: 15)
+            ->add(102, 'Inside', CharacterClass::Mage, level: 15)
+            ->add(103, 'Spare', CharacterClass::Mage, level: 15);
+
+        $filler = $this->filler();
+        $filler->tick(self::NOW);
+        $this->events->happen(self::PLAYER, 'bg_queued', 'bg=2;levels=10-19;min=1;max=3;party=');
+        $filler->tick(self::NOW);
+        $this->outbox->answer('bg_join');
+        $filler->tick(self::NOW + 1);
+
+        // In Warsong Gulch with one of the two; the other is still standing in Darnassus.
+        $warsong = new Position(1520.0, 1480.0, 352.0, 489);
+        $this->online[self::PLAYER] = ActorMother::player(self::PLAYER, 'Klemprime', level: 16, at: $warsong, zoneId: 3277);
+        $this->online[102] = ActorMother::bot(102, 'Inside', level: 15, at: $warsong);
+        $this->online[101] = ActorMother::bot(101, 'Outside', level: 15, at: new Position(9947.0, 2482.0, 1316.0, 1));
+
+        $filler->tick(self::NOW + 2);    // notices they are in
+        $filler->tick(self::NOW + 100);  // too soon to give up on anyone
+
+        self::assertSame([], $this->outbox->of('bg_leave'));
+
+        $filler->tick(self::NOW + 130);
+
+        self::assertSame([101], $this->outbox->botsSent('bg_leave'));
+        self::assertContains(103, $this->outbox->botsSent('bg_join'), 'someone else is asked');
     }
 
     /**
