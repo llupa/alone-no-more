@@ -24,7 +24,7 @@ final class PlayerbotVocabularyTest extends TestCase
     #[DataProvider('orders')]
     public function testPrefixedLinesAreLeftToTheMod(string $message): void
     {
-        self::assertTrue(PlayerbotVocabulary::isCommand($message), "\"$message\" is an order");
+        self::assertTrue(PlayerbotVocabulary::isCommand($message, '-'), "\"$message\" is an order");
     }
 
     /**
@@ -32,10 +32,10 @@ final class PlayerbotVocabularyTest extends TestCase
      */
     public static function orders(): iterable
     {
-        yield 'bare command' => ['!follow'];
-        yield 'with an argument' => ['!cast fireball'];
-        yield 'strategy toggle' => ['!nc +grind'];
-        yield 'leading whitespace' => ['  !stay  '];
+        yield 'bare command' => ['-follow'];
+        yield 'with an argument' => ['-cast fireball'];
+        yield 'strategy toggle' => ['-nc +grind'];
+        yield 'leading whitespace' => ['  -stay  '];
     }
 
     /**
@@ -44,7 +44,7 @@ final class PlayerbotVocabularyTest extends TestCase
     #[DataProvider('conversation')]
     public function testEverythingElseIsConversation(string $message): void
     {
-        self::assertFalse(PlayerbotVocabulary::isCommand($message), "\"$message\" is conversation");
+        self::assertFalse(PlayerbotVocabulary::isCommand($message, '-'), "\"$message\" is conversation");
     }
 
     /**
@@ -61,7 +61,11 @@ final class PlayerbotVocabularyTest extends TestCase
         yield 'plain talk' => ['I need three more'];
         yield 'a mention that once opened a trade window' => ['that cloth looks useful'];
         yield 'empty' => [''];
-        yield 'the bare prefix' => ['!'];
+        yield 'the bare prefix' => ['-'];
+        // "!" was the prefix until it turned out to be AzerothCore's own: the core reads a chat
+        // line starting with "!" exactly like ".", as a GM command, so "!t" on a GM account
+        // never reached a bot. A line starting with it is ordinary talk now.
+        yield 'the old prefix' => ['!follow'];
     }
 
     /**

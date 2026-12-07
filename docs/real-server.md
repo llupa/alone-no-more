@@ -132,7 +132,11 @@ In `modules/playerbots.conf`:
 # what lets players talk normally. Without it, "Do you have quests?" is parsed as the command
 # "you have quests?" and answered with a red error, and the mere mention of a word like "cloth"
 # or "fishing" opens a trade window.
-Playerbots.CommandPrefix = "!"
+#
+# Not "!". AzerothCore reads a chat line starting with "!" exactly like one starting with ".",
+# as a GM command, so on a GM account "!t" answers "command is ambiguous" and never reaches a
+# bot. Must match ANM_BOT_COMMAND_PREFIX in .env.
+Playerbots.CommandPrefix = "-"
 
 # Off, for the same reason: it opens trades on substring matches against item and slot names.
 Playerbots.EnableAutoTradeOnItemMention = 0
@@ -236,7 +240,7 @@ tail -f var/log/dev.log                   # what the application is doing
 |---|---|
 | "No GM account configured" | `ANM_SOAP_USERNAME` / `ANM_SOAP_PASSWORD` missing from `.env.local` |
 | `anm:smoke` fails on SOAP | `SOAP.Enabled = 1` not set, or the worldserver is not running |
-| Companions never answer | the listener is not running, or `CommandPrefix` is not `"!"` |
+| Companions never answer | the listener is not running, or `CommandPrefix` is not `"-"` |
 | A bot answers with a red error in game | `CommandPrefix` is not set; the mod is parsing ordinary chat |
 | A trade window keeps opening | `EnableAutoTradeOnItemMention` is not `0` |
 | Nobody is ever near you | herding is off — `bin/console anm:world` shows the setting |

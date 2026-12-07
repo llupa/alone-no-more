@@ -198,10 +198,16 @@ final class PlayerbotVocabulary
      * The guesswork it replaces was a steady source of bugs. `who` is a real command, so "Who is
      * Anub'arak?" was handed to the mod and the player got silence. We added a question-mark
      * rule, then a list of English words, and each fix only narrowed the next misreading. A
-     * player who wants to drive a bot directly types "!follow"; everything else is conversation,
+     * player who wants to drive a bot directly types "-follow"; everything else is conversation,
      * and there is nothing left to guess.
+     *
+     * The prefix has no default on purpose. It used to default to "!", and the two callers
+     * relied on it instead of the configured one, so changing ANM_BOT_COMMAND_PREFIX would have
+     * left companions answering orders as if they were conversation.
+     *
+     * @param string $prefix the mod's `Playerbots.CommandPrefix`, i.e. ANM_BOT_COMMAND_PREFIX
      */
-    public static function isCommand(string $message, string $prefix = '!'): bool
+    public static function isCommand(string $message, string $prefix): bool
     {
         $text = trim($message);
 

@@ -17,6 +17,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Talk to a companion from the terminal, as a player would in party chat.
@@ -34,6 +35,9 @@ final class TalkCommand
         private readonly WorldGatewayInterface $world,
         private readonly PlayerCharacter $player,
         private readonly AgentProvider $agents,
+        /** The mod's `Playerbots.CommandPrefix`, so an order is recognised as one. */
+        #[Autowire(env: 'ANM_BOT_COMMAND_PREFIX')]
+        private readonly string $commandPrefix = '-',
     ) {
     }
 
@@ -148,7 +152,7 @@ final class TalkCommand
         }
 
         if (null === $reply) {
-            $io->writeln(PlayerbotVocabulary::isCommand($line)
+            $io->writeln(PlayerbotVocabulary::isCommand($line, $this->commandPrefix)
                 ? '  <comment>That is an order, and orders go to the game itself rather than to the conversation.</comment>'
                 : '  <comment>Nobody answered — nobody in earshot, or they answered a moment ago.</comment>');
 

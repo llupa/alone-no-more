@@ -26,7 +26,7 @@ final class PlayerbotCommandRunnerTest extends TestCase
         $world = $this->createMock(WorldGatewayInterface::class);
         $world->expects(self::once())
             ->method('execute')
-            ->with('playerbots exec Nytalleath !follow')
+            ->with('playerbots exec Nytalleath -follow')
             ->willReturn("Nytalleath: 'follow' sent");
 
         self::assertSame("Nytalleath: 'follow' sent", (new PlayerbotCommandRunner($world))->run('Nytalleath', 'follow'));
@@ -88,7 +88,7 @@ final class PlayerbotCommandRunnerTest extends TestCase
         $world = $this->createMock(WorldGatewayInterface::class);
         $world->expects(self::once())
             ->method('execute')
-            ->with('playerbots exec Menelan !co +dps')
+            ->with('playerbots exec Menelan -co +dps')
             ->willReturn('ok');
 
         (new PlayerbotCommandRunner($world))->run('Menelan', 'co +dps');
@@ -105,7 +105,7 @@ final class PlayerbotCommandRunnerTest extends TestCase
         $world = $this->createMock(WorldGatewayInterface::class);
         $world->expects(self::once())
             ->method('execute')
-            ->with('playerbots exec Nytalleath !e |Hitem:7281:0:0:0:0:0:0:0:0|h[item]|h|r')
+            ->with('playerbots exec Nytalleath -e |Hitem:7281:0:0:0:0:0:0:0:0|h[item]|h|r')
             ->willReturn('ok');
 
         (new PlayerbotCommandRunner($world))->equipItem('Nytalleath', 7281);

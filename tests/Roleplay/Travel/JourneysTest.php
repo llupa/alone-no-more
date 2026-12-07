@@ -122,7 +122,7 @@ final class JourneysTest extends TestCase
         $world = $this->worldWithBotAt(new Position(0.0, 0.0, 50.0, 0));
         $world->expects(self::once())
             ->method('execute')
-            ->with('playerbots exec Menelan !follow')
+            ->with('playerbots exec Menelan -follow')
             ->willReturn('ok');
 
         $queued = [];

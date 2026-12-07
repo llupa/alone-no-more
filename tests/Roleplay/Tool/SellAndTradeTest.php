@@ -42,7 +42,7 @@ final class SellAndTradeTest extends TestCase
             ['entry' => 2589, 'name' => 'Linen Cloth', 'quality' => 0, 'count' => 4],
         ]), $this->merchantAtHand())->sellJunk();
 
-        self::assertContains('playerbots exec Menelan !s gray', $sent);
+        self::assertContains('playerbots exec Menelan -s gray', $sent);
         self::assertStringContainsString('Feeble Sword', $answer);
         self::assertStringContainsString('Linen Cloth x4', $answer);
     }
@@ -60,7 +60,7 @@ final class SellAndTradeTest extends TestCase
             ['entry' => 2512, 'name' => 'Rough Arrow', 'quality' => 1, 'count' => 200],
         ]), $this->merchantAtHand())->sellJunk('white');
 
-        self::assertContains('playerbots exec Menelan !s white', $sent);
+        self::assertContains('playerbots exec Menelan -s white', $sent);
     }
 
     /**
@@ -128,8 +128,8 @@ final class SellAndTradeTest extends TestCase
 
         // `t` is the trigger the mod listens for. `trade` is only the action behind it, and a
         // line saying `!trade` was dropped silently while the companion claimed success.
-        self::assertSame('playerbots exec Menelan !t', $sent[0] ?? null);
-        self::assertSame('playerbots exec Menelan !t |Hitem:1413:0:0:0:0:0:0:0:0|h[item]|h|r 1', $sent[1] ?? null);
+        self::assertSame('playerbots exec Menelan -t', $sent[0] ?? null);
+        self::assertSame('playerbots exec Menelan -t |Hitem:1413:0:0:0:0:0:0:0:0|h[item]|h|r 1', $sent[1] ?? null);
         self::assertStringContainsString('accept', $answer);
     }
 

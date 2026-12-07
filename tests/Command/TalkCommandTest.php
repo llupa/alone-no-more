@@ -85,7 +85,7 @@ final class TalkCommandTest extends TestCase
     }
 
     /**
-     * "!follow" is an order, and orders belong to the game's own command handler. Answering it
+     * "-follow" is an order, and orders belong to the game's own command handler. Answering it
      * in conversation as well would talk over the thing the player asked for.
      *
      * The prefix is what makes it one: mod-playerbots ignores unprefixed lines, so a bare
@@ -96,7 +96,7 @@ final class TalkCommandTest extends TestCase
         $model = new MockAgent();
 
         $tester = $this->talk($model);
-        $tester->execute(['character' => 'Klemprime', '--say' => '!follow']);
+        $tester->execute(['character' => 'Klemprime', '--say' => '-follow']);
 
         self::assertStringContainsString('orders go to the game itself', $tester->getDisplay());
         $model->assertNotCalled();

@@ -22,6 +22,7 @@ use App\World\WorldGatewayInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\Message\Message;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Turns one line of player chat into one bot's reply, in character.
@@ -46,6 +47,9 @@ final readonly class RoleplayResponder
         private AreaNames $areaNames,
         private BotCommandContext $commandContext,
         private ReplySanitiser $sanitiser,
+        /** The mod's `Playerbots.CommandPrefix`: lines starting with it are orders, not talk. */
+        #[Autowire(env: 'ANM_BOT_COMMAND_PREFIX')]
+        private string $commandPrefix = '-',
         private LoggerInterface $logger = new NullLogger(),
     ) {
     }
@@ -64,7 +68,7 @@ final readonly class RoleplayResponder
         // asked for — a whispered "grind" got a reply about chanting instead of a bot grinding.
         // Prefixed lines are the player driving a bot directly, and the mod is listening for
         // exactly those; everything else is conversation and ours to answer.
-        if (PlayerbotVocabulary::isCommand($event->message)) {
+        if (PlayerbotVocabulary::isCommand($event->message, $this->commandPrefix)) {
             $this->logger->debug('Leaving "{message}" to the bot command handler', [
                 'message' => $event->message,
             ]);

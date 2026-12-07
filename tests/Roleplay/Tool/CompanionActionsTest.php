@@ -40,7 +40,7 @@ final class CompanionActionsTest extends TestCase
         $world = $this->createMock(WorldGatewayInterface::class);
         $world->expects(self::once())
             ->method('execute')
-            ->with('playerbots exec Menelan !'.$command)
+            ->with('playerbots exec Menelan -'.$command)
             ->willReturn('ok');
 
         self::assertStringContainsString('Done', $this->tools($world)->doThis($command));
@@ -102,7 +102,7 @@ final class CompanionActionsTest extends TestCase
         $world = $this->createMock(WorldGatewayInterface::class);
         $world->expects(self::once())
             ->method('execute')
-            ->with('playerbots exec Menelan !e |Hitem:7281:0:0:0:0:0:0:0:0|h[item]|h|r')
+            ->with('playerbots exec Menelan -e |Hitem:7281:0:0:0:0:0:0:0:0|h[item]|h|r')
             ->willReturn('ok');
 
         self::assertStringContainsString(

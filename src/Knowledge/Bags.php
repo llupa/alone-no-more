@@ -13,7 +13,7 @@ use Symfony\Component\DependencyInjection\Attribute\Target;
 /**
  * What a character is carrying, read from the save rather than asked of the bot.
  *
- * The mod can already list a bot's bags — `!items` whispers them to the master — but a whisper
+ * The mod can already list a bot's bags — `-items` whispers them to the master — but a whisper
  * is an answer to the player, not to us. To act on a named item we need its *entry id*, because
  * the mod's `equip` parses only item links and ignores plain names entirely
  * (`ChatHelper::parseItems` scans for the substring `Hitem:`). So the name the player said is

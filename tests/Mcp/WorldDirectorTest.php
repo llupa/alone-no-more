@@ -80,7 +80,7 @@ final class WorldDirectorTest extends TestCase
         $world->method('findActor')->willReturn(ActorMother::bot(1, 'Menelan'));
         $world->expects(self::once())
             ->method('execute')
-            ->with('playerbots exec Menelan !follow')
+            ->with('playerbots exec Menelan -follow')
             ->willReturn("Menelan: 'follow' sent");
 
         $answer = $this->director($world, $this->createStub(BotStagerInterface::class))

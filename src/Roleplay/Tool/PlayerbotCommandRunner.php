@@ -41,7 +41,7 @@ final readonly class PlayerbotCommandRunner
          * `playerbots exec` goes through the same gate, so our own orders carry it too.
          */
         #[Autowire(env: 'ANM_BOT_COMMAND_PREFIX')]
-        private string $prefix = '!',
+        private string $prefix = '-',
         private LoggerInterface $logger = new NullLogger(),
     ) {
     }

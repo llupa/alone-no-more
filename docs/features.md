@@ -73,7 +73,7 @@ where you actually are, and moves it with you.
   something says so in character, and never claims an action that did not happen.
 - **Fit for a chat window.** Replies are cut to the game's 255-byte limit, ending on a finished
   sentence. Raw tool output never reaches you.
-- **Orders left alone.** A line starting with `!` — `!follow`, `!stay` — is an order for
+- **Orders left alone.** A line starting with `-` — `-follow`, `-stay` — is an order for
   mod-playerbots itself, and companions do not talk over it.
 
 | Setting | Default | |
@@ -85,7 +85,7 @@ where you actually are, and moves it with you.
 | `ANM_HOT_MEMORY_MESSAGES` | 20 | Conversation turns a companion keeps in mind |
 | `ANM_SCENE_MEMORY_LINES` | 6 | Overheard lines it is reminded of |
 | `ANM_SOLE_BOT_COOLDOWN_SECONDS` | 3 | Shortest gap between two replies from the same companion |
-| `ANM_BOT_COMMAND_PREFIX` | `!` | Must match `Playerbots.CommandPrefix` in `playerbots.conf` |
+| `ANM_BOT_COMMAND_PREFIX` | `-` | Must match `Playerbots.CommandPrefix` in `playerbots.conf` |
 
 **From the terminal:** `anm:talk`, `anm:prompt`, `anm:ask`, `anm:listen`.
 
