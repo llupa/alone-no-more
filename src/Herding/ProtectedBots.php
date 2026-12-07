@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Herding;
 
 use App\World\Model\Actor;
+use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 
 /**
  * Bots the herder must leave where they are, whatever the distance.
@@ -17,6 +18,10 @@ use App\World\Model\Actor;
  * Now the dependency runs one way. Director implements this; Herding only knows that some bots
  * are spoken for.
  */
+// The tag is what fills HerdingWatcher's #[AutowireIterator]. Without it every implementation
+// was a service nobody collected: the herder was handed an empty list, and booked companions and
+// whoever the player was talking to could be sent away like any stranger in the crowd.
+#[AutoconfigureTag]
 interface ProtectedBots
 {
     /**
