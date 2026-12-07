@@ -330,6 +330,33 @@ final class QueueFillerTest extends TestCase
     }
 
     /**
+     * At the end of a match the bots are saved back home before the player is, so for a moment
+     * everyone looks outside. That is the match being over, not everyone being lost.
+     */
+    public function testNobodyIsPulledWhenTheWholeSideIsBackOutside(): void
+    {
+        $this->pool
+            ->add(101, 'First', CharacterClass::Mage, level: 15)
+            ->add(102, 'Second', CharacterClass::Mage, level: 15);
+
+        $filler = $this->filler();
+        $filler->tick(self::NOW);
+        $this->events->happen(self::PLAYER, 'bg_queued', 'bg=2;levels=10-19;min=1;max=3;party=');
+        $filler->tick(self::NOW);
+        $this->outbox->answer('bg_join');
+        $filler->tick(self::NOW + 1);
+
+        $this->online[self::PLAYER] = ActorMother::player(self::PLAYER, 'Klemprime', level: 16, at: new Position(1520.0, 1480.0, 352.0, 489), zoneId: 3277);
+        $this->online[101] = ActorMother::bot(101, 'First', level: 15, at: new Position(9947.0, 2482.0, 1316.0, 1));
+        $this->online[102] = ActorMother::bot(102, 'Second', level: 15, at: new Position(9950.0, 2480.0, 1316.0, 1));
+
+        $filler->tick(self::NOW + 2);
+        $filler->tick(self::NOW + 300);
+
+        self::assertSame([], $this->outbox->of('bg_leave'));
+    }
+
+    /**
      * Queues the player joined before the listener started are not ours to fill.
      */
     public function testQueuesFromBeforeTheListenerStartedAreLeftAlone(): void

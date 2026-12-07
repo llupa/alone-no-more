@@ -369,17 +369,33 @@ final class QueueFiller
             return;
         }
 
+        $inside = [];
+        $outside = [];
+
         foreach ($this->fill->seats($request->playerGuid, $request->kind) as $seat) {
-            if (QueueSeat::QUEUED !== $seat->state || $now - $seat->since < self::STRAGGLER_SECONDS) {
+            if (QueueSeat::QUEUED !== $seat->state) {
                 continue;
             }
 
             $bot = $this->world->findActorByGuid($seat->botGuid);
 
             if (null !== $bot && $bot->isOnline && $bot->position->mapId === $player->position->mapId) {
-                continue;
+                $inside[] = $seat;
+            } elseif ($now - $seat->since >= self::STRAGGLER_SECONDS) {
+                $outside[] = $seat;
             }
+        }
 
+        // Nobody of ours inside means the match is over, not that everyone is lost. Positions
+        // are saved every few seconds and not at all during a loading screen, so at the end of
+        // a match the bots are already recorded back home while the player still reads as in
+        // Warsong Gulch. Taken at face value, that pulled eight bots out of a match they had
+        // just won.
+        if ([] === $inside) {
+            return;
+        }
+
+        foreach ($outside as $seat) {
             $this->speech->leaveBattleground($seat->botGuid, $request->battleground());
             $this->refuse($seat);
         }
