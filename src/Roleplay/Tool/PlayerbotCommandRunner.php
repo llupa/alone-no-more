@@ -187,7 +187,10 @@ final readonly class PlayerbotCommandRunner
             throw new WorldGatewayException(\sprintf('"%s" is not a character name.', $botName));
         }
 
-        return $this->send($botName, 'trade');
+        // `t`, not `trade`. `trade` is the action's name, and a chat line is matched against
+        // trigger names, which are only `t` and `nt`. `!trade` matched nothing and the mod
+        // dropped it without a word, while the companion told the player the item was waiting.
+        return $this->send($botName, 't');
     }
 
     /**
@@ -214,7 +217,7 @@ final readonly class PlayerbotCommandRunner
         }
 
         return $this->send($botName, \sprintf(
-            'trade |Hitem:%d:0:0:0:0:0:0:0:0|h[item]|h|r %d',
+            't |Hitem:%d:0:0:0:0:0:0:0:0|h[item]|h|r %d',
             $itemEntry,
             max(1, $count),
         ));

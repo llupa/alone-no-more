@@ -126,8 +126,10 @@ final class SellAndTradeTest extends TestCase
 
         $answer = $this->tools($world, $bags, $this->merchantAtHand())->handOver('Feeble Sword');
 
-        self::assertSame('playerbots exec Menelan !trade', $sent[0] ?? null);
-        self::assertSame('playerbots exec Menelan !trade |Hitem:1413:0:0:0:0:0:0:0:0|h[item]|h|r 1', $sent[1] ?? null);
+        // `t` is the trigger the mod listens for. `trade` is only the action behind it, and a
+        // line saying `!trade` was dropped silently while the companion claimed success.
+        self::assertSame('playerbots exec Menelan !t', $sent[0] ?? null);
+        self::assertSame('playerbots exec Menelan !t |Hitem:1413:0:0:0:0:0:0:0:0|h[item]|h|r 1', $sent[1] ?? null);
         self::assertStringContainsString('accept', $answer);
     }
 
