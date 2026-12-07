@@ -73,6 +73,23 @@ final readonly class Position
         return hypot($this->x - $other->x, $this->y - $other->y);
     }
 
+    /**
+     * Whether this is the open world rather than an instance: a dungeon, a raid, a battleground.
+     *
+     * The four continents, and the Ebon Hold, which the death knight start shares with everyone
+     * as part of the world. Every other map in 3.3.5a is an instance, and an instance is
+     * somewhere herding must leave alone: it holds only the people the instance let in, so a
+     * crowd staged around the player there is staged into a map they cannot reach, and the
+     * crowd outside looks "distant" and gets sent away.
+     */
+    public function isOpenWorld(): bool
+    {
+        return \in_array($this->mapId, self::OPEN_WORLD_MAPS, true);
+    }
+
+    /** Eastern Kingdoms, Kalimdor, Outland, Northrend, Ebon Hold. */
+    private const OPEN_WORLD_MAPS = [0, 1, 530, 571, 609];
+
     public function equals(self $other): bool
     {
         return $this->mapId === $other->mapId

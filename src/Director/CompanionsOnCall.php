@@ -48,6 +48,13 @@ final readonly class CompanionsOnCall implements ProtectedBots
      */
     public function gather(Actor $player, array $busy = []): array
     {
+        // Inside an instance a companion cannot be placed beside them: they are in the party
+        // with the player, or they wait outside for the player to come back out. Trying anyway
+        // logged Keblima out and failed to place her every two seconds of a dungeon run.
+        if (!$player->position->isOpenWorld()) {
+            return [];
+        }
+
         $arrived = [];
 
         foreach ($this->requests->forCharacter($player->guid) as $request) {

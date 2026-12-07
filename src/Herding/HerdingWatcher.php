@@ -75,6 +75,16 @@ final class HerdingWatcher
 
         $this->rouseWhoeverIsReady($now);
 
+        // In a dungeon, a raid or a battleground: stand down until they come out. An instance
+        // holds only the people it let in, so a crowd staged "around" the player there lands in
+        // a map they cannot see, and the crowd outside reads as distant and gets sent home. Both
+        // happened in Ragefire Chasm, every three minutes for the whole run.
+        //
+        // Nothing is forgotten: they come back out where they went in, and carry on from there.
+        if (!$player->position->isOpenWorld()) {
+            return null;
+        }
+
         // First sighting: adopt the zone without waiting, so a fresh listener populates at once
         // rather than leaving the player alone for a minute.
         if (null === $this->currentZone) {

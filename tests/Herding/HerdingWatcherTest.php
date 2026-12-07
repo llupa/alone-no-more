@@ -161,4 +161,39 @@ final class HerdingWatcherTest extends TestCase
 
         self::assertNotNull($watcher->tick(self::playerIn(141)), 'a zero refresh window tops up every tick');
     }
+
+    /**
+     * Inside a dungeon the watcher does nothing at all: no crowd staged into a map the player
+     * cannot share, and nobody outside sent away for being "distant". In Ragefire Chasm it did
+     * both, every three minutes for the whole run.
+     */
+    public function testInsideAnInstanceItStandsDown(): void
+    {
+        $this->expectStagings(1); // the first sighting, outside
+        $this->stager->expects(self::once())->method('dismissDistant');
+
+        $watcher = $this->watcher(settle: 0, refresh: 0);
+        $watcher->tick(self::playerIn(141));
+
+        $inRagefire = self::playerAt(new Position(3.8, -14.8, -17.8, 389), 2437);
+
+        self::assertNull($watcher->tick($inRagefire));
+        self::assertNull($watcher->tick($inRagefire));
+    }
+
+    private static function playerAt(Position $at, int $zoneId): Actor
+    {
+        return new Actor(
+            guid: 100,
+            name: 'Doppel',
+            race: CharacterRace::NightElf,
+            class: CharacterClass::Rogue,
+            gender: Gender::Male,
+            level: 16,
+            position: $at,
+            zoneId: $zoneId,
+            isBot: false,
+            isOnline: true,
+        );
+    }
 }

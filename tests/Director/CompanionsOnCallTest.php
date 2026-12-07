@@ -208,4 +208,32 @@ final class CompanionsOnCallTest extends TestCase
 
         return $connection;
     }
+
+    /**
+     * A booked companion cannot be placed beside a player in a dungeon. Trying anyway logged
+     * Keblima out and failed to place her every two seconds of a Ragefire Chasm run.
+     */
+    public function testNothingIsAttemptedWhileThePlayerIsInAnInstance(): void
+    {
+        $queued = [];
+        $outbox = $this->outboxRecording($queued);
+
+        $world = $this->createStub(WorldGatewayInterface::class);
+        $world->method('findActorByGuid')->willReturn(
+            ActorMother::bot(self::BOT, 'Keblima', at: new Position(-10607.0, 294.0, 40.0, 0), zoneId: 10),
+        );
+
+        $onCall = new CompanionsOnCall(
+            $this->requestsFor(),
+            $world,
+            new BotRoster($this->createStub(Connection::class)),
+            new BotSpeechDispatcher(new Outbox($outbox)),
+            $this->createStub(GroupRepositoryInterface::class),
+        );
+
+        self::assertSame([], $onCall->gather(
+            ActorMother::player(self::PLAYER, at: new Position(3.8, -14.8, -17.8, 389), zoneId: 2437),
+        ));
+        self::assertSame([], $queued);
+    }
 }

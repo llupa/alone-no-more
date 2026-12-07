@@ -107,4 +107,20 @@ final class PositionTest extends TestCase
 
         self::assertTrue($a->equals($b), 'orientation and sub-centimetre drift must not count as a move');
     }
+
+    /**
+     * The continents are the world; a dungeon, a raid or a battleground is an instance, which
+     * herding has to leave alone.
+     */
+    public function testTheContinentsAreTheOpenWorldAndEverythingElseAnInstance(): void
+    {
+        foreach ([0, 1, 530, 571, 609] as $map) {
+            self::assertTrue((new Position(0, 0, 0, $map))->isOpenWorld(), "map $map is the world");
+        }
+
+        // Ragefire Chasm, the Deadmines, Warsong Gulch.
+        foreach ([389, 36, 489] as $map) {
+            self::assertFalse((new Position(0, 0, 0, $map))->isOpenWorld(), "map $map is an instance");
+        }
+    }
 }
