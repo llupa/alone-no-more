@@ -1,15 +1,20 @@
 #include "AnmBridge.h"
 
+#include "Battleground.h"
+#include "BattlegroundMgr.h"
 #include "Cell.h"
 #include "CellImpl.h"
 #include "Channel.h"
 #include "Chat.h"
 #include "DatabaseEnv.h"
+#include "DBCStores.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "Group.h"
+#include "GroupReference.h"
 #include "Guild.h"
 #include "GuildMgr.h"
+#include "LFGMgr.h"
 #include "Log.h"
 #include "ObjectAccessor.h"
 #include "PositionValue.h"
@@ -27,8 +32,10 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <list>
+#include <set>
 #include <sstream>
 #include <unordered_map>
 
@@ -224,6 +231,129 @@ namespace
 
         return text.substr(0, cut) + "...";
     }
+
+    // A player who asked for a queue, and what we last saw of it.
+    //
+    // Kept for as long as they are in or near one: queued, in the dungeon, in the battleground.
+    // The first and last of those are what the PHP side needs, and the core announces neither.
+    struct QueueWatch
+    {
+        std::set<uint32> dungeons;      // what they asked the dungeon finder for, as they asked
+        lfg::LfgState lfgState = lfg::LFG_STATE_NONE;
+        bool asGroup = false;            // queued for a battleground with their party
+        bool bgQueued = false;
+        bool inBattleground = false;
+    };
+
+    std::unordered_map<uint32 /*player low guid*/, QueueWatch> g_queueWatch;
+
+    void RecordQueueEvent(Player* player, std::string const& kind, std::string const& detail)
+    {
+        std::ostringstream q;
+        q << "INSERT INTO anm_queue_event (player_guid, player_name, kind, detail) VALUES ("
+          << player->GetGUID().GetCounter() << ",'" << Escape(player->GetName()) << "','"
+          << Escape(kind) << "','" << Escape(detail) << "')";
+        CharacterDatabase.Execute(q.str());
+    }
+
+    std::string Joined(std::set<uint32> const& ids)
+    {
+        std::ostringstream out;
+        for (uint32 id : ids)
+            out << (out.tellp() > 0 ? "," : "") << id;
+        return out.str();
+    }
+
+    // "dungeons=4,6;levels=15-25;members=2503:8,1286:4"
+    //
+    // Members with the roles the dungeon finder holds for them, so the PHP side can tell which
+    // places the party already fills. Levels are the widest range of what was asked for; for a
+    // random dungeon that is very wide, and the bots' own lock checks narrow it.
+    std::string DungeonFinderDetail(Player* player, QueueWatch const& watch)
+    {
+        uint32 minLevel = 0;
+        uint32 maxLevel = 0;
+
+        for (uint32 id : watch.dungeons)
+        {
+            if (LFGDungeonEntry const* entry = sLFGDungeonStore.LookupEntry(id))
+            {
+                minLevel = minLevel ? std::min(minLevel, entry->MinLevel) : entry->MinLevel;
+                maxLevel = std::max(maxLevel, entry->MaxLevel);
+            }
+        }
+
+        std::ostringstream members;
+        auto add = [&members](Player* member)
+        {
+            members << (members.tellp() > 0 ? "," : "") << member->GetGUID().GetCounter() << ":"
+                    << uint32(sLFGMgr->GetRoles(member->GetGUID()));
+        };
+
+        if (Group* group = player->GetGroup())
+        {
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                if (Player* member = ref->GetSource())
+                    add(member);
+        }
+        else
+            add(player);
+
+        std::ostringstream detail;
+        detail << "dungeons=" << Joined(watch.dungeons) << ";levels=" << minLevel << "-" << maxLevel
+               << ";members=" << members.str();
+        return detail.str();
+    }
+
+    // The battleground a player is queued for: the first queue slot that is not an arena.
+    BattlegroundTypeId QueuedBattleground(Player* player)
+    {
+        for (uint32 slot = 0; slot < PLAYER_MAX_BATTLEGROUND_QUEUES; ++slot)
+        {
+            BattlegroundQueueTypeId const queue = player->GetBattlegroundQueueTypeId(slot);
+            if (queue != BATTLEGROUND_QUEUE_NONE && !BattlegroundMgr::BGArenaType(queue))
+                return BattlegroundMgr::BGTemplateId(queue);
+        }
+
+        return BATTLEGROUND_TYPE_NONE;
+    }
+
+    // "bg=2;levels=10-19;min=5;max=10;party=1286,1300"
+    //
+    // The bracket is the player's own: a battleground only ever matches people within it, so it
+    // is the level range both sides have to come from.
+    std::string BattlegroundDetail(Player* player, QueueWatch const& watch, BattlegroundTypeId bgTypeId)
+    {
+        uint32 minLevel = player->GetLevel();
+        uint32 maxLevel = player->GetLevel();
+        uint32 minPerTeam = 0;
+        uint32 maxPerTeam = 0;
+
+        if (Battleground* bg = sBattlegroundMgr->GetBattlegroundTemplate(bgTypeId))
+        {
+            minPerTeam = bg->GetMinPlayersPerTeam();
+            maxPerTeam = bg->GetMaxPlayersPerTeam();
+
+            if (PvPDifficultyEntry const* bracket = GetBattlegroundBracketByLevel(bg->GetMapId(), player->GetLevel()))
+            {
+                minLevel = bracket->minLevel;
+                maxLevel = bracket->maxLevel;
+            }
+        }
+
+        std::ostringstream party;
+        if (Group* group = watch.asGroup ? player->GetGroup() : nullptr)
+        {
+            for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                if (Player* member = ref->GetSource(); member && member != player)
+                    party << (party.tellp() > 0 ? "," : "") << member->GetGUID().GetCounter();
+        }
+
+        std::ostringstream detail;
+        detail << "bg=" << uint32(bgTypeId) << ";levels=" << minLevel << "-" << maxLevel << ";min=" << minPerTeam
+               << ";max=" << maxPerTeam << ";party=" << party.str();
+        return detail.str();
+    }
 }
 
 void AnmBridge::EnsureSchema()
@@ -277,7 +407,20 @@ void AnmBridge::EnsureSchema()
         "PRIMARY KEY (`id`), KEY `idx_created` (`created_at`)"
         ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-    LOG_INFO("module.anm", "[AnmBridge] schema ready (anm_chat_event, anm_outbox, anm_milestone)");
+    // Queue moments, for filling the player's dungeon finder and battleground queues with bots.
+    // kind: lfg_queued | lfg_dungeon | lfg_left | bg_queued | bg_entered | bg_ended | bg_left
+    CharacterDatabase.DirectExecute(
+        "CREATE TABLE IF NOT EXISTS `anm_queue_event` ("
+        "`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,"
+        "`created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        "`player_guid` INT UNSIGNED NOT NULL,"
+        "`player_name` VARCHAR(12) NOT NULL,"
+        "`kind` VARCHAR(16) NOT NULL,"
+        "`detail` VARCHAR(512) NOT NULL DEFAULT '',"
+        "PRIMARY KEY (`id`), KEY `idx_created` (`created_at`)"
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    LOG_INFO("module.anm", "[AnmBridge] schema ready (anm_chat_event, anm_outbox, anm_milestone, anm_queue_event)");
 }
 
 void AnmBridge::RecordMilestone(Player* player, std::string const& kind, std::string const& detail, uint32 number)
@@ -425,6 +568,86 @@ void AnmBridge::DriveLeads()
         // above. Counting both made every stuck tick count double, and walks round an obstacle
         // were given up after ten seconds instead of twenty.
         mover.MoveTo(bot->GetMapId(), it->second.x, it->second.y, it->second.z, false, false, true);
+
+        ++it;
+    }
+}
+
+void AnmBridge::NoteDungeonFinderRequest(Player* player, std::set<uint32> const& dungeons)
+{
+    if (!player || GET_PLAYERBOT_AI(player) || dungeons.empty())
+        return;
+
+    g_queueWatch[player->GetGUID().GetCounter()].dungeons = dungeons;
+}
+
+void AnmBridge::NoteBattlegroundRequest(Player* player, bool asGroup)
+{
+    if (!player || GET_PLAYERBOT_AI(player))
+        return;
+
+    g_queueWatch[player->GetGUID().GetCounter()].asGroup = asGroup;
+}
+
+void AnmBridge::WatchQueues()
+{
+    for (auto it = g_queueWatch.begin(); it != g_queueWatch.end();)
+    {
+        Player* player = ObjectAccessor::FindPlayerByLowGUID(it->first);
+
+        // Logged out: the core takes them out of every queue, and the PHP side times its own
+        // bookkeeping out rather than hearing it from here.
+        if (!player || !player->IsInWorld())
+        {
+            it = g_queueWatch.erase(it);
+            continue;
+        }
+
+        QueueWatch& watch = it->second;
+
+        lfg::LfgState const lfgNow = sLFGMgr->GetState(player->GetGUID());
+        lfg::LfgState const lfgWas = watch.lfgState;
+        bool const waitingWas = lfgWas == lfg::LFG_STATE_ROLECHECK || lfgWas == lfg::LFG_STATE_QUEUED ||
+                                lfgWas == lfg::LFG_STATE_PROPOSAL;
+
+        // Into the queue once. A proposal someone declined drops back to QUEUED, and that is the
+        // same wait carrying on, not a new one to fill again.
+        if (lfgNow == lfg::LFG_STATE_QUEUED && lfgWas != lfg::LFG_STATE_QUEUED && lfgWas != lfg::LFG_STATE_PROPOSAL)
+            RecordQueueEvent(player, "lfg_queued", DungeonFinderDetail(player, watch));
+        else if (lfgNow == lfg::LFG_STATE_DUNGEON && lfgWas != lfg::LFG_STATE_DUNGEON && waitingWas)
+            RecordQueueEvent(player, "lfg_dungeon", "");
+        else if (lfgNow == lfg::LFG_STATE_NONE && waitingWas)
+            RecordQueueEvent(player, "lfg_left", "");
+
+        watch.lfgState = lfgNow;
+
+        // In a battleground first: the queue slot stays taken while they play, so "queued" only
+        // means anything outside one.
+        bool const inBattleground = player->InBattleground();
+        bool const bgQueued = !inBattleground && player->InBattlegroundQueue(true);
+
+        if (inBattleground && !watch.inBattleground)
+            RecordQueueEvent(player, "bg_entered", "");
+        else if (!inBattleground && watch.inBattleground)
+            RecordQueueEvent(player, "bg_ended", "");
+        else if (bgQueued && !watch.bgQueued)
+        {
+            BattlegroundTypeId const bgTypeId = QueuedBattleground(player);
+            if (bgTypeId != BATTLEGROUND_TYPE_NONE)
+                RecordQueueEvent(player, "bg_queued", BattlegroundDetail(player, watch, bgTypeId));
+        }
+        else if (!bgQueued && watch.bgQueued)
+            RecordQueueEvent(player, "bg_left", "");
+
+        watch.inBattleground = inBattleground;
+        watch.bgQueued = bgQueued;
+
+        // Nothing left to follow. A dungeon run ends in NONE too, by way of FINISHED_DUNGEON.
+        if (lfgNow == lfg::LFG_STATE_NONE && !bgQueued && !inBattleground)
+        {
+            it = g_queueWatch.erase(it);
+            continue;
+        }
 
         ++it;
     }
@@ -616,6 +839,123 @@ void AnmBridge::DrainOutbox()
             {
                 bot->GetMotionMaster()->Clear();
                 bot->GetMotionMaster()->MoveIdle();
+            }
+        }
+        else if (action == "lfg_join")
+        {
+            // "<role>;<dungeon id>,<dungeon id>": the place the PHP side wants filled, and the
+            // player's own selection, so the dungeon finder matches them with the player.
+            std::size_t const semi = message.find(';');
+            std::string const wanted = message.substr(0, semi);
+
+            std::set<uint32> dungeons;
+            if (semi != std::string::npos)
+            {
+                std::istringstream ids(message.substr(semi + 1));
+                std::string id;
+                while (std::getline(ids, id, ','))
+                    if (uint32 const value = std::strtoul(id.c_str(), nullptr, 10))
+                        dungeons.insert(value);
+            }
+
+            if (dungeons.empty() || (wanted != "tank" && wanted != "healer" && wanted != "damage"))
+            {
+                fail("lfg_join needs role;dungeon ids");
+                continue;
+            }
+
+            if (!GET_PLAYERBOT_AI(bot))
+            {
+                fail("not a playerbot");
+                continue;
+            }
+
+            if (bot->GetGroup())
+            {
+                fail("is already in a group");
+                continue;
+            }
+
+            if (sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_NONE)
+            {
+                fail("is already using the dungeon finder");
+                continue;
+            }
+
+            // The role a bot can actually play, as mod-playerbots judges it from the spec. A
+            // shadow priest signed up as a healer would stand in the dungeon not healing.
+            std::string const plays = PlayerbotAI::IsTank(bot) ? "tank" : PlayerbotAI::IsHeal(bot) ? "healer" : "damage";
+            if (plays != wanted)
+            {
+                fail("plays " + plays);
+                continue;
+            }
+
+            uint8 const roles = plays == "tank"     ? lfg::PLAYER_ROLE_TANK
+                                : plays == "healer" ? lfg::PLAYER_ROLE_HEALER
+                                                    : lfg::PLAYER_ROLE_DAMAGE;
+
+            // Called directly, not queued as a packet the way mod-playerbots does it. Its AI
+            // runs on map threads, where JoinLfg is not safe; this runs in the world update,
+            // which is where the core's own CMSG_LFG_JOIN handler runs too.
+            sLFGMgr->JoinLfg(bot, roles, dungeons, "");
+
+            if (sLFGMgr->GetState(bot->GetGUID()) != lfg::LFG_STATE_QUEUED)
+            {
+                fail("the dungeon finder turned them away");
+                continue;
+            }
+        }
+        else if (action == "lfg_leave")
+        {
+            // Only a bot still waiting. One that went in with the player is in their group now,
+            // and taking it out of the dungeon finder would take it out of the dungeon.
+            lfg::LfgState const state = sLFGMgr->GetState(bot->GetGUID());
+
+            if (!bot->GetGroup() && (state == lfg::LFG_STATE_QUEUED || state == lfg::LFG_STATE_PROPOSAL ||
+                                     state == lfg::LFG_STATE_ROLECHECK))
+                sLFGMgr->LeaveLfg(bot->GetGUID());
+        }
+        else if (action == "bg_join")
+        {
+            uint32 const bgTypeId = std::strtoul(message.c_str(), nullptr, 10);
+            if (!bgTypeId)
+            {
+                fail("bg_join needs a battleground type");
+                continue;
+            }
+
+            if (bot->InBattleground() || bot->InBattlegroundQueue())
+            {
+                fail("is already queued for or in a battleground");
+                continue;
+            }
+
+            // The same packet a client sends to a battlemaster. In this version only an arena
+            // needs a real battlemaster, so the bot's own guid stands in for one, as it does in
+            // mod-playerbots. Handled here, in the world update, like the client's would be.
+            WorldPacket packet(CMSG_BATTLEMASTER_JOIN, 8 + 4 + 4 + 1);
+            packet << bot->GetGUID() << bgTypeId << uint32(0) << uint8(0);
+            bot->GetSession()->HandleBattlemasterJoinOpcode(packet);
+
+            if (!bot->InBattlegroundQueue())
+            {
+                fail("the battleground turned them away");
+                continue;
+            }
+        }
+        else if (action == "bg_leave")
+        {
+            uint32 const bgTypeId = std::strtoul(message.c_str(), nullptr, 10);
+
+            if (bot->InBattleground())
+                bot->LeaveBattleground();
+            else if (bot->InBattlegroundQueue() && bgTypeId)
+            {
+                // "Leave queue", as the client says it: action 0 on the port packet.
+                WorldPacket packet(CMSG_BATTLEFIELD_PORT, 1 + 1 + 4 + 2 + 1);
+                packet << uint8(0) << uint8(0) << bgTypeId << uint16(0x1F90) << uint8(0);
+                bot->GetSession()->HandleBattleFieldPortOpcode(packet);
             }
         }
         else if (action == "say")

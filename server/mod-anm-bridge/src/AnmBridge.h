@@ -21,6 +21,7 @@
 #include "Common.h"
 #include "ObjectGuid.h"
 
+#include <set>
 #include <string>
 
 class Player;
@@ -51,6 +52,20 @@ namespace AnmBridge
     // `GoAction`'s coordinate form refuses outright. Inside, there is no leash — only
     // pathfinding, which is handled by walking in hops.
     void DriveLeads();
+
+    // The player asked the dungeon finder or a battlemaster for a place. Only noted here: the
+    // request may still be refused, so nothing is written down until the queue really has them.
+    // Bots are ignored; their joins are ours.
+    void NoteDungeonFinderRequest(Player* player, std::set<uint32> const& dungeons);
+    void NoteBattlegroundRequest(Player* player, bool asGroup);
+
+    // Follows every player who asked for a queue, and records in `anm_queue_event` the moments
+    // the PHP side acts on: queued, the group formed, entered, ended, left. Called from the
+    // world update with the outbox.
+    //
+    // Watched rather than hooked, because the core has no hook for most of these. It does for
+    // asking; it does not for "the dungeon finder found a group" or "they left the queue".
+    void WatchQueues();
 }
 
 #endif

@@ -24,7 +24,26 @@ public:
         PLAYERHOOK_CAN_PLAYER_USE_CHANNEL_CHAT,
         PLAYERHOOK_ON_LEVEL_CHANGED,
         PLAYERHOOK_ON_ACHI_COMPLETE,
+        PLAYERHOOK_CAN_JOIN_LFG,
+        PLAYERHOOK_CAN_JOIN_IN_BATTLEGROUND_QUEUE,
     }) { }
+
+    // Asking for a queue. Never refused here: we only note what was asked, and the watcher
+    // records it once the queue has really taken them.
+    bool OnPlayerCanJoinLfg(Player* player, uint8 /*roles*/, std::set<uint32>& dungeons,
+                            std::string const& /*comment*/) override
+    {
+        AnmBridge::NoteDungeonFinderRequest(player, dungeons);
+        return true;
+    }
+
+    bool OnPlayerCanJoinInBattlegroundQueue(Player* player, ObjectGuid /*battlemasterGuid*/,
+                                            BattlegroundTypeId /*bgTypeId*/, uint8 joinAsGroup,
+                                            GroupJoinBattlegroundResult& /*err*/) override
+    {
+        AnmBridge::NoteBattlegroundRequest(player, joinAsGroup != 0);
+        return true;
+    }
 
     // Levelling and achievements are recorded as they happen rather than polled. Polling
     // `characters.level` would need a remembered baseline per player, would miss two levels
@@ -104,6 +123,9 @@ public:
         // Same cadence, deliberately: a companion leading the way re-issues a hop only when it
         // has stopped, so twice a second is plenty and keeps LEAD_INTERVAL_MS honest.
         AnmBridge::DriveLeads();
+
+        // Queue moments are seconds apart at the quickest; half a second is ample.
+        AnmBridge::WatchQueues();
     }
 
 private:
