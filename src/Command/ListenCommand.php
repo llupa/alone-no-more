@@ -7,6 +7,7 @@ namespace App\Command;
 use App\Config\Settings;
 use App\Director\CompanionsOnCall;
 use App\Director\PlayerCharacter;
+use App\Director\Queue\QueueFiller;
 use App\Herding\HerdingWatcher;
 use App\Roleplay\AgentProvider;
 use App\Roleplay\Banter\BanterDirector;
@@ -47,6 +48,7 @@ final class ListenCommand
         private readonly Journeys $journeys,
         private readonly MilestoneRepository $milestones,
         private readonly MilestoneHerald $herald,
+        private readonly QueueFiller $queues,
     ) {
     }
 
@@ -113,6 +115,15 @@ final class ListenCommand
                 if (null !== $said = $this->herald->announce($milestone)) {
                     $io->writeln('<fg=green>  '.$said.'</>');
                 }
+            }
+
+            // Dungeon finder and battleground queues the player joined, filled with bots.
+            try {
+                foreach ($this->queues->tick() as $line) {
+                    $io->writeln('<fg=cyan>~ '.$line.'</>');
+                }
+            } catch (\Throwable $e) {
+                $io->writeln('    <error>queues: '.$e->getMessage().'</error>');
             }
 
             foreach ($this->journeys->tick() as $arrival) {

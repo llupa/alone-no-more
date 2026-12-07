@@ -150,7 +150,8 @@ Optional, but what this machine runs:
 
 ```ini
 GameType = 1                       # a PvP realm
-Playerbots.RandomBotJoinLfg = 1    # bots queue for dungeons on their own, from level 15
+Playerbots.RandomBotJoinLfg = 1    # only the mod's own random bots, which here are none: our module
+                                   # fills your queues instead (see "Dungeons and battlegrounds")
 ```
 
 ---

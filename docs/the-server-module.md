@@ -120,6 +120,40 @@ name is never written to the characters database at all.
 
 ---
 
+## 8. Filling the player's queues
+
+mod-playerbots only queues bots it logs in itself, and here it logs in none: the herder decides
+who is online. So the dungeon finder never finds anyone and a battleground never starts. Two
+halves fix that.
+
+**Watching.** `OnPlayerCanJoinLfg` and `OnPlayerCanJoinInBattlegroundQueue` note who asked, and
+what for. Nothing is written yet, because the request can still be refused. Twice a second the
+module then looks at each of them, and writes to `anm_queue_event` the moments the core has no
+hook for:
+
+| kind | when | detail |
+|---|---|---|
+| `lfg_queued` | in the dungeon finder's queue | `dungeons=1,6,8;levels=15-25;members=2503:8,1286:4` |
+| `lfg_dungeon` | the dungeon finder formed the group | |
+| `lfg_left` | out of the queue without a group | |
+| `bg_queued` | in a battleground's queue | `bg=2;levels=10-19;min=5;max=10;party=1286` |
+| `bg_entered` / `bg_ended` | into the battleground, and out | |
+| `bg_left` | out of the queue without going in | |
+
+**Signing up.** Four outbox actions, which the PHP side sends for the bots it chose:
+
+- `lfg_join` with `role;dungeon ids`. It refuses with `plays healer` when the bot is specced for
+  another role than the one wanted: mod-playerbots' own `IsTank` and `IsHeal` decide.
+- `lfg_leave`, for a bot still waiting. One already in the player's group is left in it.
+- `bg_join` with the battleground type, as if the bot had spoken to a battlemaster.
+- `bg_leave`, out of the queue or out of the battleground.
+
+The joins call `LFGMgr::JoinLfg` and the battlemaster handler directly instead of queueing a
+packet, the way mod-playerbots does from its AI. That is safe here: the outbox runs in the world
+update, where the core handles those packets itself.
+
+---
+
 ## Building it
 
 See [running against a real server](real-server.md), step 2. In short: symlink it into
@@ -127,5 +161,5 @@ See [running against a real server](real-server.md), step 2. In short: symlink i
 
 ## Reading it
 
-`server/mod-anm-bridge/src/AnmBridge.cpp` is about five hundred lines and is commented in the
+`server/mod-anm-bridge/src/AnmBridge.cpp` is about a thousand lines and is commented in the
 same spirit as this page — the comments explain the reasons, not the syntax.

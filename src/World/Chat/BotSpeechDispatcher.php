@@ -87,6 +87,45 @@ final readonly class BotSpeechDispatcher
     }
 
     /**
+     * Sign a bot up for the dungeon finder, for one role and the player's own selection of
+     * dungeons, so the dungeon finder puts them in a group together.
+     *
+     * The module checks the role against what the bot actually plays, and refuses with "plays
+     * healer" rather than queue a shadow priest as one.
+     *
+     * @param string $role     tank, healer or damage
+     * @param int[]  $dungeons dungeon finder ids, as the player chose them
+     */
+    public function joinDungeonFinder(int $botGuid, string $role, array $dungeons): int
+    {
+        return $this->queue($botGuid, 'lfg_join', $role.';'.implode(',', $dungeons), 0);
+    }
+
+    /**
+     * Take a bot out of the dungeon finder. One already in a group with the player is left be.
+     */
+    public function leaveDungeonFinder(int $botGuid): int
+    {
+        return $this->queue($botGuid, 'lfg_leave', '', 0);
+    }
+
+    /**
+     * Queue a bot for a battleground, alone, as if it had spoken to a battlemaster.
+     */
+    public function joinBattleground(int $botGuid, int $bgTypeId): int
+    {
+        return $this->queue($botGuid, 'bg_join', (string) $bgTypeId, 0);
+    }
+
+    /**
+     * Take a bot out of a battleground's queue, or out of the battleground itself.
+     */
+    public function leaveBattleground(int $botGuid, int $bgTypeId): int
+    {
+        return $this->queue($botGuid, 'bg_leave', (string) $bgTypeId, 0);
+    }
+
+    /**
      * Delivery state of a queued line: pending, done or failed. Null when the row is gone.
      */
     /**

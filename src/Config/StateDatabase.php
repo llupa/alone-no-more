@@ -116,6 +116,32 @@ final class StateDatabase
                 self::text('quirk'),
                 self::text('rolled_at'),
             ], ['bot_guid']),
+
+            // A player waiting for a dungeon or a battleground, and the places still to fill.
+            // `detail` and `wanted` are JSON: what was asked for, and how many of each slot.
+            'queue_request' => self::table('queue_request', [
+                self::integer('player_guid'),
+                self::text('kind'),
+                self::text('detail'),
+                self::text('wanted'),
+                self::integer('opened_at'),
+            ], ['player_guid', 'kind']),
+
+            // A bot signed up on their behalf: waking (logging in), asked (the order is with the
+            // server), queued, or failed. Failed rows stay until the request closes, so nobody
+            // who refused is asked twice.
+            'queue_seat' => self::table('queue_seat', [
+                self::integer('id', autoincrement: true),
+                self::integer('player_guid'),
+                self::text('kind'),
+                self::text('slot'),
+                self::integer('bot_guid'),
+                self::integer('class_id', default: 0),
+                self::text('state'),
+                self::integer('outbox_id', default: 0),
+                self::integer('woken', default: 0),
+                self::integer('since'),
+            ], ['id'], ['idx_queue_seat' => ['player_guid', 'kind']]),
         ];
 
         return $tables;

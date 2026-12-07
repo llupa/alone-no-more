@@ -47,6 +47,29 @@ where you actually are, and moves it with you.
 
 ---
 
+## Dungeons and battlegrounds
+
+On a server of one, the dungeon finder never finds anyone and a battleground never starts. Queue
+for either and the listener fills the queue with bots, without being asked.
+
+- **The dungeon finder.** Whatever your party leaves open of a tank, a healer and three damage
+  dealers is filled from your own faction, within 3 levels of you, queued for the same dungeons
+  so the dungeon finder puts you together. Each bot's role is checked against how it is actually
+  specced: a shadow priest is not signed up as a healer.
+- **Battlegrounds.** Both sides, to the battleground's full size, from your level bracket: your
+  side from your faction, the other side from the other one, each with a healer or two. Evenly
+  matched, but not to the head: one side is sometimes a player or two short.
+- **The world first.** Bots already out in the world are asked first, nearest you; dormant ones
+  are logged in only when there are not enough.
+- **Then back again.** Bots the dungeon finder did not take, and everyone once the battleground is
+  over, leave the queue. A queue that has not popped in 45 minutes is given up.
+- **The crowd stands down inside.** In a dungeon, raid or battleground the herder leaves
+  everything alone until you come back out, and a companion set aside for you waits.
+
+Needs the server module from this version: it reports when you queue, and does the signing up.
+
+---
+
 ## Companions who talk
 
 - **In character, on the channel you used.** Party, say, whisper, guild or officer — an answer to a

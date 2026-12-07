@@ -76,7 +76,8 @@ final class StateDatabaseTest extends TestCase
 
         (new StateDatabase($connection))->connection();
 
-        self::assertSame($before, $this->schemaOf($connection), 'not one table rebuilt');
+        // Tables declared since are added alongside; the ones that were there stay as they were.
+        self::assertSame($before, array_slice(array_values(array_intersect($this->schemaOf($connection), $before)), 0, count($before)), 'not one table rebuilt');
         self::assertSame('50', $connection->fetchOne("SELECT value FROM setting WHERE key_ = 'herd_target'"));
     }
 
