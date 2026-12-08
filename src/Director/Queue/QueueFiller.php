@@ -307,6 +307,12 @@ final class QueueFiller
             return $this->release($request->playerGuid, $request->kind, null);
         }
 
+        // Seen inside once, and now back out in the world: the match is over. The server module
+        // says so too, but this does not depend on it having seen the way out.
+        if (QueueRequest::BATTLEGROUND === $request->kind && null !== $request->enteredAt() && $player->position->isOpenWorld()) {
+            return $this->release($request->playerGuid, $request->kind, $player->name.' is out of the battleground');
+        }
+
         $this->settle($request, $now);
 
         if (QueueRequest::BATTLEGROUND === $request->kind) {

@@ -593,13 +593,22 @@ void AnmBridge::WatchQueues()
 {
     for (auto it = g_queueWatch.begin(); it != g_queueWatch.end();)
     {
-        Player* player = ObjectAccessor::FindPlayerByLowGUID(it->first);
+        Player* player = ObjectAccessor::FindConnectedPlayer(ObjectGuid::Create<HighGuid::Player>(it->first));
 
         // Logged out: the core takes them out of every queue, and the PHP side times its own
         // bookkeeping out rather than hearing it from here.
-        if (!player || !player->IsInWorld())
+        if (!player)
         {
             it = g_queueWatch.erase(it);
+            continue;
+        }
+
+        // On a loading screen: still connected, not yet anywhere. Wait for them. FindPlayer
+        // returns nothing here, which read as logged out, so the walk into a battleground ended
+        // the watch: "went in" was recorded on the way and "came out" never was.
+        if (!player->IsInWorld())
+        {
+            ++it;
             continue;
         }
 

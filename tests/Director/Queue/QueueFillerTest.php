@@ -392,6 +392,33 @@ final class QueueFillerTest extends TestCase
     }
 
     /**
+     * The match is over once the player is back out in the world, whether or not the server
+     * module saw them leave. It did not, the first time: it lost them on the loading screen.
+     */
+    public function testBackInTheWorldAfterTheMatchReleasesEveryone(): void
+    {
+        $this->pool->add(101, 'Recruit', CharacterClass::Mage, level: 15);
+
+        $filler = $this->filler();
+        $filler->tick(self::NOW);
+        $this->events->happen(self::PLAYER, 'bg_queued', 'bg=2;levels=10-19;min=1;max=2;party=');
+        $filler->tick(self::NOW);
+        $this->outbox->answer('bg_join');
+        $filler->tick(self::NOW + 1);
+
+        $stormwind = $this->online[self::PLAYER];
+        $this->online[self::PLAYER] = ActorMother::player(self::PLAYER, 'Klemprime', level: 16, at: new Position(1520.0, 1480.0, 352.0, 489), zoneId: 3277);
+        $filler->tick(self::NOW + 2);
+
+        $this->online[self::PLAYER] = $stormwind;
+        $said = $filler->tick(self::NOW + 600);
+
+        self::assertSame(['Klemprime is out of the battleground; 1 bots back to the world'], $said);
+        self::assertSame([101], $this->outbox->botsSent('bg_leave'));
+        self::assertNull($this->fill->request(self::PLAYER, QueueRequest::BATTLEGROUND));
+    }
+
+    /**
      * Queues the player joined before the listener started are not ours to fill.
      */
     public function testQueuesFromBeforeTheListenerStartedAreLeftAlone(): void
