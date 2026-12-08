@@ -321,12 +321,47 @@ final class QueueFillerTest extends TestCase
         $filler->tick(self::NOW + 2);    // notices they are in
         $filler->tick(self::NOW + 100);  // too soon to give up on anyone
 
-        self::assertSame([], $this->outbox->of('bg_leave'));
+        self::assertNotContains(103, $this->outbox->botsSent('bg_join'));
 
         $filler->tick(self::NOW + 130);
 
-        self::assertSame([101], $this->outbox->botsSent('bg_leave'));
         self::assertContains(103, $this->outbox->botsSent('bg_join'), 'someone else is asked');
+        self::assertSame(1, \count(array_filter($this->fill->seats(self::PLAYER, QueueRequest::BATTLEGROUND), static fn ($s): bool => !$s->isTaken())), 'the one outside is given up on');
+    }
+
+    /**
+     * AzerothCore only re-reads a battleground queue when something happens in it, so a match
+     * that started at five a side stayed at five a side with ten more bots waiting. A waiting
+     * recruit leaving and rejoining is enough to make it fill every free place.
+     */
+    public function testTheQueueIsNudgedWhileRecruitsWaitOutside(): void
+    {
+        $this->pool
+            ->add(101, 'Waiting', CharacterClass::Mage, level: 15)
+            ->add(102, 'Inside', CharacterClass::Mage, level: 15);
+
+        $filler = $this->filler();
+        $filler->tick(self::NOW);
+        $this->events->happen(self::PLAYER, 'bg_queued', 'bg=2;levels=10-19;min=1;max=3;party=');
+        $filler->tick(self::NOW);
+        $this->outbox->answer('bg_join');
+        $filler->tick(self::NOW + 1);
+
+        $warsong = new Position(1520.0, 1480.0, 352.0, 489);
+        $this->online[self::PLAYER] = ActorMother::player(self::PLAYER, 'Klemprime', level: 16, at: $warsong, zoneId: 3277);
+        $this->online[102] = ActorMother::bot(102, 'Inside', level: 15, at: $warsong);
+        $this->online[101] = ActorMother::bot(101, 'Waiting', level: 15, at: new Position(-8865.0, 671.0, 98.0, 0));
+
+        $filler->tick(self::NOW + 2);   // notices they are in
+        $filler->tick(self::NOW + 3);   // and nudges at once
+        $filler->tick(self::NOW + 10);  // but not again so soon
+
+        self::assertSame([101], $this->outbox->botsSent('bg_leave'));
+        self::assertSame([101, 102, 101], $this->outbox->botsSent('bg_join'), 'left and joined again, once');
+
+        $filler->tick(self::NOW + 30);
+
+        self::assertCount(2, $this->outbox->of('bg_leave'), 'nudged again while still waiting');
     }
 
     /**

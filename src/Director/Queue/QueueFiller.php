@@ -61,6 +61,18 @@ final class QueueFiller
     private const STRAGGLER_SECONDS = 120;
 
     /**
+     * How often to nudge a battleground's queue while recruits are still waiting outside.
+     *
+     * AzerothCore re-reads a battleground queue only when something happens in it: a join, a
+     * leave, a player leaving the match. There is no periodic top-up for battlegrounds. The
+     * recruits all join before the match exists, the match takes its minimum of five a side,
+     * and nothing ever tells the queue to look again: everyone else waits forever. One waiting
+     * recruit leaving and rejoining is such a happening, and the queue then fills every free
+     * place in one go.
+     */
+    private const NUDGE_SECONDS = 20;
+
+    /**
      * Where a dormant battleground recruit wakes: an inn in its own capital, out of reach of
      * the other side's guards. Woken where it was last saved, a Horde bot the crowd had left in
      * Darnassus died to the guards on arrival, again and again, and a dead bot never accepts an
@@ -85,6 +97,9 @@ final class QueueFiller
     private const PURE_DAMAGE = [CharacterClass::Hunter, CharacterClass::Rogue, CharacterClass::Mage, CharacterClass::Warlock];
 
     private ?int $watermark = null;
+
+    /** @var array<int, int> player guid => when their battleground's queue was last nudged */
+    private array $nudged = [];
 
     public function __construct(
         private readonly QueueEventsInterface $events,
@@ -365,12 +380,8 @@ final class QueueFiller
             return;
         }
 
-        if ($now - $entered < self::STRAGGLER_SECONDS) {
-            return;
-        }
-
         $inside = [];
-        $outside = [];
+        $waiting = [];
 
         foreach ($this->fill->seats($request->playerGuid, $request->kind) as $seat) {
             if (QueueSeat::QUEUED !== $seat->state) {
@@ -381,8 +392,8 @@ final class QueueFiller
 
             if (null !== $bot && $bot->isOnline && $bot->position->mapId === $player->position->mapId) {
                 $inside[] = $seat;
-            } elseif ($now - $seat->since >= self::STRAGGLER_SECONDS) {
-                $outside[] = $seat;
+            } else {
+                $waiting[] = $seat;
             }
         }
 
@@ -391,13 +402,25 @@ final class QueueFiller
         // a match the bots are already recorded back home while the player still reads as in
         // Warsong Gulch. Taken at face value, that pulled eight bots out of a match they had
         // just won.
-        if ([] === $inside) {
+        if ([] === $inside || [] === $waiting) {
             return;
         }
 
-        foreach ($outside as $seat) {
-            $this->speech->leaveBattleground($seat->botGuid, $request->battleground());
-            $this->refuse($seat);
+        if ($now - ($this->nudged[$request->playerGuid] ?? 0) >= self::NUDGE_SECONDS) {
+            $this->nudged[$request->playerGuid] = $now;
+            $this->speech->leaveBattleground($waiting[0]->botGuid, $request->battleground());
+            $this->speech->joinBattleground($waiting[0]->botGuid, $request->battleground());
+        }
+
+        if ($now - $entered < self::STRAGGLER_SECONDS) {
+            return;
+        }
+
+        foreach ($waiting as $seat) {
+            if ($now - $seat->since >= self::STRAGGLER_SECONDS) {
+                $this->speech->leaveBattleground($seat->botGuid, $request->battleground());
+                $this->refuse($seat);
+            }
         }
     }
 
