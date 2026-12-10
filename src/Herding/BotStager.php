@@ -64,6 +64,13 @@ final readonly class BotStager implements BotStagerInterface
          */
         #[Autowire(env: 'int:ANM_HERD_CITY_EXTRA')]
         private int $cityExtra = 50,
+        /**
+         * The mod's `Playerbots.CommandPrefix`. It ignores any order that does not start with it,
+         * console orders included, so the crowd's orders need it as much as a companion's do.
+         * Sent bare, after the prefix changed from "!" to "-", the whole crowd stood still.
+         */
+        #[Autowire(env: 'ANM_BOT_COMMAND_PREFIX')]
+        private string $commandPrefix = '-',
         private LoggerInterface $logger = new NullLogger(),
     ) {
     }
@@ -189,8 +196,8 @@ final readonly class BotStager implements BotStagerInterface
                 // "grind" is a one-shot action that sends it off now rather than whenever the
                 // strategy next gets round to it. On its own it wears off and the bot stops,
                 // which is why ordering a crowd to grind left them all standing a minute later.
-                $this->world->execute(\sprintf('playerbots exec %s nc +new rpg', $name));
-                $this->world->execute(\sprintf('playerbots exec %s grind', $name));
+                $this->world->execute(\sprintf('playerbots exec %s %snc +new rpg', $name, $this->commandPrefix));
+                $this->world->execute(\sprintf('playerbots exec %s %sgrind', $name, $this->commandPrefix));
             } catch (\Throwable $e) {
                 // A bot that has not finished logging in yet simply stays idle until the next
                 // pass rouses it. Not worth failing a staging run over.
